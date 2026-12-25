@@ -1,0 +1,25 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
+android {
+  namespace 'dideteksi.app'
+  compileSdk 35
+  ndkVersion '27.0.12077973' // dikunci, supaya hasil .so sama persis tiap build (reproducible)
+  defaultConfig {
+    // minSdk dinaikkan 21->24: alasan teknis kuat, Google Mobile Ads SDK 25.5.0 mensyaratkan minimal API 24.
+    applicationId 'dideteksi.app'; minSdk 24; targetSdk 35; versionCode 8; versionName '0.9.0'
+    externalNativeBuild { cmake { cppFlags '-std=c++17' } }
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  kotlinOptions { jvmTarget = '17' }
+  externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
+  buildFeatures { buildConfig true } // perlu BuildConfig.DEBUG untuk pilih Ad Unit ID test vs produksi
+}
+dependencies {
+  implementation 'androidx.exifinterface:exifinterface:1.3.7'
+  implementation 'androidx.activity:activity-ktx:1.9.3'
+  implementation 'androidx.webkit:webkit:1.12.1'
+  // AdMob Rewarded Ads (resmi) + User Messaging Platform (consent). Versi dicek 25 Des 2026;
+  // rilis resmi terbaru saat itu 25.5.0 (17 Sep 2026) — cek developers.google.com/admob/android/rel-notes
+  // kalau ada versi lebih baru saat Anda build.
+  implementation 'com.google.android.gms:play-services-ads:25.5.0'
+  implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
+}

@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22)
+project(dideteksi_core)
+add_library(dideteksi_core SHARED jni_bridge.cpp)
+target_compile_features(dideteksi_core PRIVATE cxx_std_17)
+find_library(log-lib log)
+target_link_libraries(dideteksi_core ${log-lib})

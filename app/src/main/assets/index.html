@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; object-src 'none'">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090d16">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="application-name" content="AI Detection Remover">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="assets/icons/icon.svg" type="image/svg+xml">
+<title>AI Detection Remover</title>
+<style>
+:root{--bg:#090d16;--panel:#101725;--panel2:#141e2e;--line:#233047;--text:#edf3fc;--muted:#8997ad;--accent:#7c8cff;--cyan:#53d5e8;--green:#56d6a0;--orange:#f3b65c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#202b55 0,transparent 38%),var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh;min-height:100dvh;padding-bottom:env(safe-area-inset-bottom)}
+button{font:inherit;cursor:pointer}.app{max-width:1180px;margin:auto;padding:22px 24px 48px}
+.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1b2638;margin-bottom:34px}
+.brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:.2px}.logo{width:34px;height:34px;border-radius:11px;background:linear-gradient(135deg,#7588ff,#42c9df);display:grid;place-items:center;color:#07101e;font-size:19px;font-weight:900;box-shadow:0 5px 22px #667aff45}
+.brand-logo{width:42px;height:42px;object-fit:contain;border-radius:50%;flex:none}.brand small{display:block;color:var(--muted);font-size:10px;letter-spacing:1.7px;font-weight:650;margin-top:1px}
+.top-right{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}.status-dot{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 10px #56d6a0}
+.hero{display:flex;justify-content:space-between;align-items:end;gap:20px;margin-bottom:24px}.eyebrow{color:var(--cyan);font-size:10px;letter-spacing:2px;font-weight:800;margin-bottom:10px}.hero h1{font-size:clamp(27px,4vw,42px);letter-spacing:-1.7px;line-height:1.08;margin:0}.hero p{color:var(--muted);margin:10px 0 0;font-size:14px;max-width:590px;line-height:1.6}
+.tag{border:1px solid var(--line);border-radius:30px;padding:9px 13px;color:#b9c5d8;font-size:11px;white-space:nowrap}
+.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);gap:18px}
+.panel{background:linear-gradient(160deg,#121c2b,#0e1623);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 18px 55px #0002}
+.panel-head{display:flex;align-items:center;justify-content:space-between;padding:17px 19px;border-bottom:1px solid #202c40}.panel-title{font-size:13px;font-weight:750;letter-spacing:.2px}.panel-sub{font-size:11px;color:var(--muted);margin-top:4px}.step{font-size:10px;color:#9eacff;border:1px solid #3a4776;padding:5px 8px;border-radius:6px}
+.upload-area{margin:18px;border:1px dashed #405174;border-radius:14px;min-height:270px;display:flex;align-items:center;justify-content:center;text-align:center;padding:25px;background:linear-gradient(135deg,#17223866,#101a2a66);transition:.2s;position:relative}
+.upload-area.drag{border-color:var(--cyan);background:#1b2c40}.upload-content{max-width:340px}.upload-icon{width:54px;height:54px;margin:0 auto 15px;border-radius:16px;background:#202d4a;display:grid;place-items:center;color:#9aabff;font-size:25px}.upload-area h3{font-size:16px;margin:0 0 7px}.upload-area p{font-size:12px;color:var(--muted);line-height:1.55;margin:0 0 17px}
+.btn{border:0;border-radius:9px;padding:11px 16px;font-size:12px;font-weight:750;transition:.18s}.btn-primary{background:linear-gradient(100deg,#7889ff,#55c9e2);color:#07101d;box-shadow:0 7px 22px #657cff30}.btn-primary:hover{filter:brightness(1.1);transform:translateY(-1px)}.btn-secondary{background:#1b2739;color:#dce6f5;border:1px solid #2b3a53}.btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.preview{display:none;width:100%;max-height:360px;object-fit:contain;border-radius:10px;background:#080c13}.file-meta{display:none;margin-top:12px;color:#9eacc0;font-size:11px;overflow-wrap:anywhere}
+.upload-footer{display:flex;justify-content:space-between;gap:12px;padding:0 19px 17px;color:#718099;font-size:10px}
+.scan-body{padding:18px}.scan-state{display:flex;align-items:center;gap:10px;padding:12px;border-radius:10px;background:#182438;margin-bottom:16px}.scan-symbol{width:32px;height:32px;border-radius:9px;background:#26365a;display:grid;place-items:center;color:#a8b5ff}.scan-state strong{font-size:12px;display:block}.scan-state span{font-size:10px;color:var(--muted);display:block;margin-top:3px}
+.metric{padding:13px 0;border-bottom:1px solid #202b3d}.metric:last-of-type{border:0}.metric-top{display:flex;justify-content:space-between;gap:10px;font-size:11px}.metric-top span:first-child{color:#aab7ca}.metric-top b{font-weight:650;color:#dfe7f4}.metric-desc{font-size:10px;color:#74839a;margin-top:5px;line-height:1.45}
+.notice{margin-top:15px;padding:11px 12px;border:1px solid #59482c;background:#2a2318;border-radius:9px;color:#d7bd8e;font-size:10px;line-height:1.5}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:15px}.actions .btn{padding:12px 8px}.full{grid-column:1/-1}
+
+.footer{text-align:center;color:#66758c;font-size:10px;margin-top:26px;line-height:1.6}
+.toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);background:#e6edff;color:#10182a;padding:11px 16px;border-radius:9px;font-size:12px;font-weight:650;opacity:0;pointer-events:none;transition:.25s;box-shadow:0 10px 30px #0006}.toast.show{opacity:1;transform:translate(-50%,0)}
+.lang-screen{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:22px;background:radial-gradient(ellipse at 50% 0%,#273568 0,transparent 48%),#080c14}
+.lang-card{width:min(440px,100%);padding:30px;border:1px solid #2b3b58;border-radius:22px;background:linear-gradient(155deg,#142035,#0d1421);box-shadow:0 25px 90px #0008;text-align:center}
+.lang-mark{width:58px;height:58px;margin:0 auto 18px;border-radius:18px;display:grid;place-items:center;background:linear-gradient(135deg,#7889ff,#55c9e2);color:#07101d;font-size:28px;font-weight:900}
+.lang-card h1{font-size:22px;letter-spacing:-.5px;margin:0 0 8px}.lang-card p{color:var(--muted);font-size:12px;line-height:1.6;margin:0 0 24px}.lang-options{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lang-choice{padding:15px 10px;border-radius:12px;border:1px solid #344663;background:#172338;color:var(--text);font-weight:750}.lang-choice:hover{border-color:#8292ff;background:#202d49}.lang-choice span{display:block;color:var(--muted);font-size:10px;font-weight:500;margin-top:5px}
+.diamond{display:flex;align-items:center;gap:7px;border:1px solid #39456c;background:#171f38;border-radius:10px;padding:8px 11px;color:#dce4ff;font-size:11px;font-weight:750}.diamond-gem{color:#77dfff;font-size:16px;text-shadow:0 0 12px #4ec9ff88}
+.icon-action{width:38px;height:38px;border-radius:11px;border:1px solid #34435f;background:#172238;color:#eaf0ff;font-size:19px;display:grid;place-items:center}
+.icon-action:hover{border-color:#8494ff;background:#202d49}
+.modal-backdrop{position:fixed;inset:0;z-index:40;display:none;align-items:center;justify-content:center;padding:18px;background:#02050bd9;backdrop-filter:blur(9px)}
+.modal-backdrop.open{display:flex}
+.modal-card{width:min(460px,100%);max-height:min(88dvh,720px);overflow:auto;border:1px solid #34435f;border-radius:20px;background:linear-gradient(155deg,#172338,#0d1421);box-shadow:0 24px 90px #0009;padding:20px}
+.modal-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
+.modal-head h2{font-size:18px;margin:0}
+.setting-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid #2a3850;border-bottom:1px solid #2a3850}
+.setting-row strong,.setting-row small{display:block}.setting-row small{color:var(--muted);font-size:11px;margin-top:4px}
+.setting-select{background:#111b2b;border:1px solid #3b4b68;color:#eef3ff;border-radius:9px;padding:10px;max-width:170px}
+.modal-footnote{color:#8593aa;font-size:10px;line-height:1.5;margin:14px 0 0}
+.reward-card{text-align:center}.reward-card .modal-head{text-align:left}
+.gift-illustration{font-size:66px;margin:4px auto 12px;filter:drop-shadow(0 8px 20px #7b8dff55)}
+.reward-card h3{margin:0 0 8px;font-size:16px}.reward-card>p{font-size:12px;color:#aab7ca;line-height:1.6}
+.reward-table{margin:16px 0;text-align:left;border:1px solid #2e3d57;border-radius:12px;overflow:hidden}
+.reward-table div{display:flex;justify-content:space-between;gap:10px;padding:11px 12px;border-bottom:1px solid #27354c;font-size:11px}
+.reward-table div:last-child{border:0}.reward-table span{color:#aab7ca}.reward-table b{color:#e5edff}
+.quota-note{font-size:10px;color:#8392aa;margin-top:10px;line-height:1.5}
+@media(max-width:760px){.lang-card{padding:24px 18px}.topbar{height:auto;min-height:58px;gap:10px}.top-right{flex-wrap:wrap;justify-content:flex-end}.diamond{padding:7px 8px}}
+@media(max-width:760px){body{font-size:16px}.app{padding:14px 16px 38px}.topbar{margin-bottom:25px}.brand{font-size:13px}.brand small{font-size:10px;letter-spacing:1.1px}.hero{align-items:start;flex-direction:column;gap:12px}.hero h1{font-size:clamp(31px,8vw,39px);line-height:1.13;letter-spacing:-1px}.hero p{font-size:16px;line-height:1.65}.eyebrow{font-size:11px}.layout{grid-template-columns:1fr;gap:15px}.panel-head{padding:18px}.panel-title{font-size:16px}.panel-sub{font-size:13px}.step{font-size:11px}.upload-area{min-height:245px;margin:14px;padding:20px}.upload-area h3{font-size:18px}.upload-area p{font-size:14px;line-height:1.6}.btn{font-size:14px;padding:13px 16px}.upload-footer{font-size:12px;padding:0 16px 17px}.scan-body{padding:16px}.scan-state strong{font-size:14px}.scan-state span{font-size:12px}.metric-top{font-size:13px}.metric-desc{font-size:12px}.quota-note{font-size:12px}.actions .btn{font-size:13px;padding:13px 7px}.tag{display:none}.top-right{font-size:12px;gap:7px}.icon-action{width:42px;height:42px}.diamond{font-size:12px;padding:9px 10px}.modal-card{padding:19px}.modal-head h2{font-size:20px}.reward-card h3{font-size:18px}.reward-card>p{font-size:14px}.reward-table div{font-size:13px;padding:13px}.modal-footnote{font-size:12px}.setting-row strong{font-size:14px}.setting-row small{font-size:12px}.setting-select{font-size:14px}}
+
+/* Premium UI refresh */
+:root{--bg:#f4f7fb;--panel:#ffffff;--panel2:#f7f9fd;--line:#dce4ef;--text:#172338;--muted:#52627a;--accent:#5368df;--cyan:#087f9a;--green:#16845e;--orange:#a76612}
+body{background:radial-gradient(ellipse at 80% -10%,#dce7ff 0,transparent 40%),var(--bg);color:var(--text);transition:background .25s,color .25s}
+.topbar{border-bottom-color:#dce4ef}
+.brand small{color:#53627a}
+.top-right{color:#53627a}
+.hero .eyebrow{color:#087f9a}
+.hero p{color:#52627a}
+.tag{border-color:#d7e0ed;color:#465873;background:#fff}
+.panel{background:linear-gradient(155deg,#fff,#f9fbff);border-color:#dce4ef;box-shadow:0 14px 40px rgba(32,53,86,.08)}
+.panel-head{border-bottom-color:#e5ebf3}
+.panel-sub{color:#52627a}
+.step{color:#4057c5;border-color:#cbd5ff;background:#f2f4ff}
+.upload-area{border-color:#aebbd0;background:linear-gradient(135deg,#f7faff,#f1f5fc)}
+.upload-area.drag{border-color:#087f9a;background:#e8f7fa}
+.upload-icon{background:linear-gradient(145deg,#e7edff,#dff7fb);color:#4259c8;box-shadow:0 8px 22px rgba(74,101,190,.12)}
+.upload-area p{color:#53627a}
+.btn-primary{background:linear-gradient(110deg,#5268e5,#18a6bd);color:#fff;box-shadow:0 8px 20px rgba(65,96,205,.2)}
+.btn-secondary{background:#f0f3f8;color:#26364e;border:1px solid #d5deeb}
+.btn-secondary:hover{background:#e7edf6}
+.file-meta{color:#52627a}
+.upload-footer{color:#53627a}
+.scan-state{background:#f0f4fb;border:1px solid #e0e7f1}
+.scan-symbol{background:#e2eaff;color:#4259c8}
+.scan-state span{color:#53627a}
+.metric{border-bottom-color:#e6ebf2}
+.metric-top span:first-child{color:#465873}
+.metric-top b{color:#172338}
+.metric-desc{color:#53627a;font-size:12px;line-height:1.55}
+.notice{background:#fff8eb;border-color:#f0d9ae;color:#78531d}
+.footer{color:#53627a}
+.diamond{background:#fff;border-color:#d8e1ee;color:#26364e}
+.icon-action{background:#fff;border-color:#d6dfec;color:#26364e;box-shadow:0 3px 10px rgba(30,50,80,.05)}
+.icon-action:hover{background:#f0f4ff;border-color:#9aa9ef}
+.modal-backdrop{background:rgba(21,34,55,.48)}
+.modal-card{background:linear-gradient(155deg,#fff,#f7f9fd);border-color:#d9e2ef;color:#172338;box-shadow:0 25px 80px rgba(24,40,66,.2)}
+.modal-head h2{color:#172338}
+.setting-row{border-color:#e1e8f1}
+.setting-row small{color:#53627a}
+.setting-select{background:#fff;border-color:#cbd6e5;color:#172338}
+.modal-footnote,.quota-note{color:#53627a}
+.reward-table{border-color:#dce4ef}
+.reward-table div{border-bottom-color:#e6ebf2}
+.reward-table span{color:#52627a}
+.reward-table b{color:#172338}
+.reward-card>p{color:#52627a}
+.toast{background:#172338;color:#fff}
+.language-picks,.theme-picks{display:flex;gap:9px;flex-wrap:wrap}
+.language-pick,.theme-pick{display:flex;align-items:center;gap:8px;border:1px solid #d4deeb;background:#fff;color:#26364e;border-radius:12px;padding:10px 13px;font-weight:700;font-size:12px;min-height:44px}
+.language-pick.active,.theme-pick.active{border-color:#6679e9;background:#eef1ff;box-shadow:0 0 0 2px rgba(102,121,233,.1)}
+.flag{font-size:20px;line-height:1}.theme-swatch{width:25px;height:25px;border-radius:8px;display:grid;place-items:center;font-size:15px}.light-swatch{background:#fff2c7;color:#946100}.dark-swatch{background:#26344b;color:#fff}
+.setting-row-stack{align-items:flex-start;flex-direction:column;gap:12px}
+.brand-logo{width:46px;height:46px;filter:drop-shadow(0 4px 9px rgba(25,45,80,.15))}
+.upload-icon svg,.scan-symbol svg{width:27px;height:27px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#settingsOpen{font-size:0}#settingsOpen:before{content:"";width:19px;height:19px;background:currentColor;display:block;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-1.7 2.9-.2-.1a1.7 1.7 0 0 0-1.8.2l-.1.1h-3.4l-.1-.2a1.7 1.7 0 0 0-1.5-1l-.2.1-2.9-1.7.1-.2a1.7 1.7 0 0 0-.2-1.8l-.1-.1v-3.4l.2-.1a1.7 1.7 0 0 0 1-1.5l-.1-.2 1.7-2.9.2.1a1.7 1.7 0 0 0 1.8-.2l.1-.1h3.4l.1.2a1.7 1.7 0 0 0 1.5 1l.2-.1 2.9 1.7-.1.2a1.7 1.7 0 0 0 .2 1.8l.1.1z'/%3E%3C/svg%3E") center/contain no-repeat}
+#giftOpen{font-size:0}#giftOpen:before{content:"🎁";font-size:19px}
+body[data-theme="dark"]{--bg:#090d16;--panel:#101725;--panel2:#141e2e;--line:#233047;--text:#edf3fc;--muted:#aebbd0;--accent:#7c8cff;--cyan:#53d5e8;--green:#56d6a0;background:radial-gradient(ellipse at 80% -10%,#202b55 0,transparent 38%),var(--bg);color:var(--text)}
+body[data-theme="dark"] .topbar{border-bottom-color:#1b2638}
+body[data-theme="dark"] .brand small,body[data-theme="dark"] .top-right,body[data-theme="dark"] .hero p,body[data-theme="dark"] .panel-sub,body[data-theme="dark"] .upload-area p,body[data-theme="dark"] .scan-state span,body[data-theme="dark"] .metric-desc,body[data-theme="dark"] .setting-row small,body[data-theme="dark"] .modal-footnote,body[data-theme="dark"] .quota-note,body[data-theme="dark"] .footer{color:#aebbd0}
+body[data-theme="dark"] .tag,body[data-theme="dark"] .diamond,body[data-theme="dark"] .icon-action,body[data-theme="dark"] .modal-card{background:#111b2b;color:#edf3fc;border-color:#34435f}
+body[data-theme="dark"] .panel{background:linear-gradient(160deg,#121c2b,#0e1623);border-color:#233047}
+body[data-theme="dark"] .panel-head{border-bottom-color:#202c40}
+body[data-theme="dark"] .step{color:#b8c2ff;border-color:#3a4776;background:transparent}
+body[data-theme="dark"] .upload-area{border-color:#405174;background:linear-gradient(135deg,#17223866,#101a2a66)}
+body[data-theme="dark"] .upload-icon{background:#202d4a;color:#9aabff}
+body[data-theme="dark"] .btn-secondary{background:#1b2739;color:#dce6f5;border-color:#2b3a53}
+body[data-theme="dark"] .scan-state{background:#182438;border-color:#26364d}
+body[data-theme="dark"] .scan-symbol{background:#26365a;color:#a8b5ff}
+body[data-theme="dark"] .metric{border-bottom-color:#202b3d}
+body[data-theme="dark"] .metric-top span:first-child{color:#c0cadd}
+body[data-theme="dark"] .metric-top b{color:#edf3fc}
+body[data-theme="dark"] .notice{background:#2a2318;border-color:#59482c;color:#e5c995}
+body[data-theme="dark"] .setting-row{border-color:#2a3850}
+body[data-theme="dark"] .setting-select,body[data-theme="dark"] .language-pick,body[data-theme="dark"] .theme-pick{background:#111b2b;color:#edf3fc;border-color:#3b4b68}
+body[data-theme="dark"] .language-pick.active,body[data-theme="dark"] .theme-pick.active{background:#202d49;border-color:#8494ff}
+body[data-theme="dark"] .reward-table{border-color:#2e3d57}
+body[data-theme="dark"] .reward-table div{border-bottom-color:#27354c}
+body[data-theme="dark"] .reward-table span{color:#c0cadd}
+body[data-theme="dark"] .reward-table b{color:#edf3fc}
+body[data-theme="dark"] .reward-card>p{color:#c0cadd}
+body[data-theme="dark"] .toast{background:#e6edff;color:#10182a}
+@media(max-width:760px){.setting-row-stack{gap:10px}.language-pick,.theme-pick{flex:1;justify-content:center}.metric-desc{font-size:13px}.panel{border-radius:17px}.upload-icon{width:60px;height:60px}}
+
+</style>
+</head>
+<body>
+<div class="lang-screen" id="languageScreen" style="display:none">
+  <div class="lang-card">
+    <div class="lang-mark">A</div>
+    <div class="eyebrow">AI DETECTION REMOVER</div>
+    <h1 id="welcomeTitle">Choose your language</h1>
+    <p id="welcomeDesc">Select a language to continue to your media workspace.</p>
+    <div class="lang-options">
+      <button class="lang-choice" data-lang="en">English<span>Continue in English</span></button>
+      <button class="lang-choice" data-lang="id">Bahasa Indonesia<span>Lanjutkan dalam Bahasa Indonesia</span></button>
+    </div>
+  </div>
+</div>
+<div class="app" id="mainApp">
+  <header class="topbar">
+    <div class="brand"><img class="brand-logo" src="assets/icons/icon.png" alt="Logo AI Detection Remover"><div>AI DETECTION REMOVER<small>IMAGE & VIDEO PROCESSING</small></div></div>
+    <div class="top-right"><button class="icon-action gift-action" id="giftOpen" aria-label="Hadiah" title="Hadiah">🎁</button><div class="diamond"><span class="diamond-gem">◆</span><span id="diamondCount">0</span> <span data-i18n="diamonds">DIAMOND</span></div><button class="icon-action" id="settingsOpen" aria-label="Pengaturan" title="Pengaturan">⚙</button></div>
+  </header>
+
+  <section class="hero">
+    <div><div class="eyebrow">AI DETECTION REMOVER</div><h1>Analisis dan penghapusan deteksi AI</h1><p>Alat penghapusan deteksi AI dan analisis media untuk gambar serta video.</p></div>
+    <div class="tag">KHUSUS GAMBAR & VIDEO</div>
+  </section>
+
+  <main class="layout">
+    <section class="panel">
+      <div class="panel-head"><div><div class="panel-title">Input Media</div><div class="panel-sub">Pilih file untuk memulai analisis</div></div><span class="step">LANGKAH 01</span></div>
+      <div class="upload-area" id="dropZone">
+        <div class="upload-content" id="uploadContent">
+          <div class="upload-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4m-5 5 5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div><h3>Letakkan media di sini</h3><p>Seret gambar atau video ke area ini, atau pilih file dari perangkat Anda.</p>
+          <button class="btn btn-primary" id="chooseBtn">PILIH FILE</button>
+          <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm" hidden>
+        </div>
+        <div style="width:100%;display:none" id="previewWrap"><img class="preview" id="imagePreview" alt="Preview gambar"><video class="preview" id="videoPreview" controls playsinline></video><div class="file-meta" id="fileMeta"></div></div>
+      </div>
+      <div class="upload-footer"><span>PNG · JPG · WEBP · MP4 · MOV · WEBM</span></div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-head"><div><div class="panel-title">Pemindai Deteksi AI</div><div class="panel-sub">Informasi asal media dan indikator keaslian</div></div><span class="step">LANGKAH 02</span></div>
+      <div class="scan-body">
+        <div class="scan-state"><div class="scan-symbol"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h3l2-5 4 10 2-5h5"/><path d="M3 4v3M21 4v3M3 17v3M21 17v3"/></svg></div><div><strong id="scanTitle">Menunggu media</strong><span id="scanSubtitle">Pilih gambar atau video untuk memulai.</span></div></div>
+        <div class="metric"><div class="metric-top"><span>Format & properti</span><b id="formatValue">—</b></div><div class="metric-desc" id="formatDesc">Informasi file akan ditampilkan di sini.</div></div>
+        <div class="metric"><div class="metric-top"><span>Metadata / asal-usul</span><b id="metaValue">Belum diperiksa</b></div><div class="metric-desc">EXIF, XMP, IPTC, dan Content Credentials jika tersedia.</div></div>
+        <div class="metric"><div class="metric-top"><span>Indikator asal AI</span><b id="aiValue">Belum dianalisis</b></div><div class="metric-desc">Indikator visual bersifat probabilistik dan bukan bukti pasti pembuat media.</div></div>
+        <div class="metric"><div class="metric-top"><span>Generator / perangkat lunak</span><b id="generatorValue">Tidak diketahui</b></div><div class="metric-desc">Nama aplikasi hanya dapat ditampilkan jika ada bukti atau metadata pendukung.</div></div>
+<div class="metric"><div class="metric-top"><span>SHA-256 file</span><b id="hashValue">Belum dihitung</b></div><div class="metric-desc">Fingerprint integritas file dihitung lokal; hash bukan bukti keaslian atau enkripsi.</div></div>
+        <div class="quota-note" id="quotaNote">Biaya proses: gambar 1–3 Diamond · video 3–20 Diamond.</div>
+<div class="actions"><button class="btn btn-secondary" id="analyzeBtn" disabled>ANALISIS MEDIA</button><button class="btn btn-primary" id="renderBtn" disabled>PROSES MEDIA</button></div>
+      </div>
+    </section>
+  </main>
+
+</div>
+
+<div class="modal-backdrop" id="settingsModal" aria-hidden="true">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+    <div class="modal-head"><h2 id="settingsTitle">Pengaturan</h2><button class="icon-action" data-close="settingsModal" aria-label="Tutup">✕</button></div>
+    <div class="setting-row setting-row-stack"><div><strong>Bahasa / Language</strong><small>Pilih bahasa aplikasi</small></div>
+      <div class="language-picks" role="group" aria-label="Pilih bahasa">
+        <button class="language-pick active" type="button" data-language="id"><span class="flag">🇮🇩</span><span>Indonesia</span></button>
+        <button class="language-pick" type="button" data-language="en"><span class="flag">🇬🇧</span><span>English</span></button>
+      </div>
+      <select id="languageSelect" class="setting-select" aria-label="Bahasa aplikasi" hidden><option value="id" selected>Bahasa Indonesia</option><option value="en">English</option></select>
+    </div>
+    <div class="setting-row setting-row-stack"><div><strong>Tampilan</strong><small>Pilih tema aplikasi</small></div>
+      <div class="theme-picks" role="group" aria-label="Pilih tema">
+        <button class="theme-pick active" type="button" data-theme-choice="light"><span class="theme-swatch light-swatch">☀</span><span>Putih</span></button>
+        <button class="theme-pick" type="button" data-theme-choice="dark"><span class="theme-swatch dark-swatch">☾</span><span>Gelap</span></button>
+      </div>
+    </div>
+    <div class="setting-row"><div><strong>Developer</strong><small>Kope Digital Technology</small></div><a class="btn btn-secondary" href="https://kopedigitaltechnology.my.id/" target="_blank" rel="noopener">Website resmi</a></div>
+    <div class="setting-row"><div><strong>Kebijakan Privasi</strong><small>Informasi penggunaan media dan privasi</small></div><button class="btn btn-secondary" id="privacyOpen" type="button">Lihat</button></div>
+  </section>
+</div>
+<div class="modal-backdrop" id="rewardModal" aria-hidden="true">
+  <section class="modal-card reward-card" role="dialog" aria-modal="true" aria-labelledby="rewardTitle">
+    <div class="modal-head"><h2 id="rewardTitle">Hadiah Diamond</h2><button class="icon-action" data-close="rewardModal" aria-label="Tutup">✕</button></div>
+    <div class="gift-illustration" aria-hidden="true">🎁</div>
+    <h3>Tambah Diamond melalui iklan</h3>
+    <p>Setiap iklan berdurasi 60 detik. Maksimal 10 iklan per hari. Reward hanya diberikan setelah penyelesaian iklan terverifikasi.</p>
+    <div class="reward-table"><div><span>Iklan 1–9</span><b>5 Diamond / iklan</b></div><div><span>Iklan ke-10</span><b>25 Diamond</b></div><div><span>Hadiah pengguna baru</span><b>10 Diamond</b></div></div>
+    <div class="quota-note" id="rewardStatus"></div>
+    <button class="btn btn-primary full" id="rewardBtn">TONTON IKLAN</button>
+    <p class="modal-footnote" id="rewardFootnote">Reward hanya ditambahkan setelah iklan benar-benar selesai ditonton (dikonfirmasi SDK iklan), bukan hanya karena tombol ditekan.</p>
+  </section>
+</div>
+
+<div class="modal-backdrop" id="privacyModal" aria-hidden="true">
+  <section class="modal-card" role="dialog" aria-modal="true" aria-labelledby="privacyTitle">
+    <div class="modal-head"><h2 id="privacyTitle">Kebijakan Privasi</h2><button class="icon-action" data-close="privacyModal" aria-label="Tutup">✕</button></div>
+    <div class="metric"><div class="metric-top"><span>1. Pemrosesan media</span></div><div class="metric-desc">Foto dan video dirancang untuk diproses secara lokal di perangkat dan tidak dikirim ke server aplikasi.</div></div>
+    <div class="metric"><div class="metric-top"><span>2. Penggunaan aplikasi</span></div><div class="metric-desc">Aplikasi ini cocok untuk kreator konten AI dalam menganalisis dan menyempurnakan media gambar serta video.</div></div>
+    <div class="metric"><div class="metric-top"><span>Developer</span></div><div class="metric-desc">Kope Digital Technology · <a href="https://kopedigitaltechnology.my.id/" target="_blank" rel="noopener">Website resmi</a></div></div>
+  </section>
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const $=id=>document.getElementById(id);
+let language='id', diamonds=0;
+const translations={
+ id:{diamonds:'DIAMOND',local:'WORKSPACE LOKAL',hero:'Analisis dan penghapusan deteksi AI',hero2:'',intro:'Alat penghapusan deteksi AI dan analisis media untuk gambar serta video.',mediaInput:'Input media',pickStart:'Pilih file untuk memulai analisis',drop:'Letakkan media di sini',dropDesc:'Seret gambar atau video ke area ini, atau pilih file dari perangkat Anda.',pick:'PILIH FILE',scanner:'Pemindai deteksi AI',origin:'Sinyal asal media & autentisitas',waiting:'Menunggu media',waitingDesc:'Pilih gambar atau video untuk memulai.',format:'Format & properti',metadata:'Metadata / provenance',ai:'Indikator asal AI',generator:'Generator / software',notice:'Pemrosesan dirancang berjalan lokal di perangkat. Analisis AI forensik dan penghapusan indikator asal AI tidak dijamin tersedia.',analyze:'ANALISIS MEDIA',remove:'HAPUS DETEKSI AI',cost:'Biaya proses: gambar 1 Diamond · video 3 Diamonds. Saldo dipotong setelah pemrosesan berhasil.',insufficient:'Diamond tidak cukup untuk proses ini.',backend:'Mesin pemrosesan belum terhubung. Diamond tidak dipotong.',selected:'Media siap dianalisis',selectedDesc:'Jalankan analisis untuk memeriksa informasi yang tersedia.',analyzing:'Backend analisis belum terhubung',analyzingDesc:'Hubungkan modul forensik untuk memperoleh hasil nyata.',needBackend:'Memerlukan backend',notAvailable:'Belum tersedia',unknown:'Tidak dapat dipastikan'},
+ en:{diamonds:'DIAMONDS',local:'LOCAL WORKSPACE',hero:'Analyze your media.',hero2:'Process with precision.',intro:'Analyze images and videos in one workspace. Inspect origin information and visual indicators before processing.',mediaInput:'Media input',pickStart:'Choose a file to begin analysis',drop:'Drop your media here',dropDesc:'Drag an image or video here, or choose a file from your device.',pick:'CHOOSE FILE',scanner:'AI detection scanner',origin:'Media origin & authenticity signals',waiting:'Waiting for media',waitingDesc:'Choose an image or video to begin.',format:'Format & properties',metadata:'Metadata / provenance',ai:'AI-origin indicators',generator:'Generator / software',notice:'Frontend demo. Real analysis requires a media-forensics backend. Results cannot guarantee removal of every AI-origin indicator.',analyze:'ANALYZE MEDIA',remove:'REMOVE AI DETECTION',cost:'Processing cost: image 1–3 Diamonds · video 3–20 Diamonds. Credits are charged only after successful processing.',insufficient:'Not enough Diamonds for this process.',backend:'Processing engine is not connected. No Diamonds were charged.',selected:'Media ready for analysis',selectedDesc:'Run analysis to inspect the available information.',analyzing:'Analysis backend is not connected',analyzingDesc:'Connect a forensics module to obtain real results.',needBackend:'Backend required',notAvailable:'Not available',unknown:'Cannot be determined'}
+};
+
+function updateLanguageButtons(lang){
+  document.querySelectorAll('[data-language]').forEach(btn=>{
+    const active=btn.dataset.language===lang;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-pressed',String(active));
+  });
+}
+function applyTheme(theme){
+  const safeTheme=theme==='dark'?'dark':'light';
+  document.body.dataset.theme=safeTheme;
+  document.querySelectorAll('[data-theme-choice]').forEach(btn=>{
+    const active=btn.dataset.themeChoice===safeTheme;
+    btn.classList.toggle('active',active);
+    btn.setAttribute('aria-pressed',String(active));
+  });
+  const meta=document.querySelector('meta[name="theme-color"]');
+  if(meta)meta.content=safeTheme==='dark'?'#090d16':'#f4f7fb';
+}
+
+function setLanguage(lang){language=lang;document.documentElement.lang=lang;const t=translations[lang];$('languageSelect').value=lang;updateLanguageButtons(lang);document.querySelector('[data-i18n="diamonds"]').textContent=t.diamonds;$('chooseBtn').textContent=t.pick;$('analyzeBtn').textContent=t.analyze;$('renderBtn').textContent=t.remove;$('scanTitle').textContent=t.waiting;$('scanSubtitle').textContent=t.waitingDesc;$('quotaNote').textContent=t.cost;}
+document.querySelectorAll('.lang-choice').forEach(b=>b.addEventListener('click',()=>setLanguage(b.dataset.lang)));
+document.querySelectorAll('[data-language]').forEach(b=>b.addEventListener('click',async()=>{
+  setLanguage(b.dataset.language);
+  await writeLocal('language',b.dataset.language);
+  toast(b.dataset.language==='id'?'Bahasa Indonesia dipilih.':'English selected.');
+}));
+document.querySelectorAll('[data-theme-choice]').forEach(b=>b.addEventListener('click',async()=>{
+  applyTheme(b.dataset.themeChoice);
+  await writeLocal('theme',b.dataset.themeChoice);
+}));
+const fileInput=$('fileInput'),dropZone=$('dropZone');
+setLanguage('id');
+let selectedFile=null,objectUrl=null;
+function toast(message){const t=$('toast');t.textContent=message;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
+$('chooseBtn').addEventListener('click',()=>fileInput.click());
+fileInput.addEventListener('change',e=>{if(e.target.files[0])loadFile(e.target.files[0])});
+['dragenter','dragover'].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();dropZone.classList.add('drag')}));
+['dragleave','drop'].forEach(ev=>dropZone.addEventListener(ev,e=>{e.preventDefault();dropZone.classList.remove('drag')}));
+dropZone.addEventListener('drop',e=>{const f=e.dataTransfer.files[0];if(f)loadFile(f)});
+function loadFile(file){
+ const type=file.type;
+ const isImage=type.startsWith('image/');
+ const isVideo=type.startsWith('video/');
+ if(!isImage&&!isVideo){toast('Format file tidak didukung.');return}
+ selectedFile=file;
+ if(objectUrl)URL.revokeObjectURL(objectUrl);
+ objectUrl=URL.createObjectURL(file);
+ $('uploadContent').style.display='none';$('previewWrap').style.display='block';
+ $('imagePreview').style.display=isImage?'block':'none';$('videoPreview').style.display=isVideo?'block':'none';
+ if(isImage)$('imagePreview').src=objectUrl;else $('videoPreview').src=objectUrl;
+ $('fileMeta').style.display='block';$('fileMeta').textContent=`${file.name} · ${formatBytes(file.size)} · ${type||'unknown type'}`;
+ $('scanTitle').textContent=translations[language].selected;$('scanSubtitle').textContent=translations[language].selectedDesc;
+ $('formatValue').textContent=type.toUpperCase();$('formatDesc').textContent=`${formatBytes(file.size)} · ${file.name}`;
+ $('metaValue').textContent='Menunggu scan';$('aiValue').textContent='Menunggu scan';$('generatorValue').textContent='Belum diketahui';
+ $('analyzeBtn').disabled=false;$('renderBtn').disabled=true;
+}
+function formatBytes(n){if(n<1024)return n+' B';if(n<1048576)return (n/1024).toFixed(1)+' KB';return (n/1048576).toFixed(2)+' MB'}
+$('analyzeBtn').addEventListener('click',()=>{
+ if(!selectedFile)return;
+ const t=translations[language];$('scanTitle').textContent=t.analyzing;
+ $('scanSubtitle').textContent=t.analyzingDesc;
+ $('metaValue').textContent=t.needBackend;$('aiValue').textContent=t.notAvailable;$('generatorValue').textContent=t.unknown;
+ $('renderBtn').disabled=false;
+ toast(language==='id'?'Demo UI: backend analisis belum terintegrasi.':'UI demo: analysis backend is not integrated.');
+});
+$('renderBtn').addEventListener('click',()=>{
+ if(!selectedFile)return;
+ const cost=selectedFile.type.startsWith('video/')?3:1;
+ if(diamonds<cost){toast(translations[language].insufficient);return;}
+ // Demo UI intentionally does not charge credits: charge only after a trusted backend confirms success.
+ toast(translations[language].backend);
+});
+
+// Local-first PWA layer: local preferences/credits are stored on this device only.
+const LOCAL_DB_NAME = 'ai-detection-remover-local';
+const LOCAL_DB_VERSION = 1;
+function openLocalDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open(LOCAL_DB_NAME,LOCAL_DB_VERSION);
+    req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('settings'))db.createObjectStore('settings');};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+  });
+}
+async function readLocal(key,fallback){
+  try{const db=await openLocalDB();return await new Promise((resolve,reject)=>{
+    const tx=db.transaction('settings','readonly');const req=tx.objectStore('settings').get(key);
+    req.onsuccess=()=>resolve(req.result===undefined?fallback:req.result);req.onerror=()=>reject(req.error);
+  });}catch{return fallback;}
+}
+async function writeLocal(key,value){
+  const db=await openLocalDB();
+  return new Promise((resolve,reject)=>{
+    const tx=db.transaction('settings','readwrite');tx.objectStore('settings').put(value,key);
+    tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);
+  });
+}
+(async()=>{
+  const savedLanguage=await readLocal('language','id');
+  const savedTheme=await readLocal('theme','light');
+  applyTheme(savedTheme);
+  $('languageSelect').value=savedLanguage;
+  setLanguage(savedLanguage);
+  const welcomeGranted=await readLocal('welcomeGiftGranted',false);
+  if(!welcomeGranted){
+    diamonds=10;
+    await writeLocal('diamonds',10);
+    await writeLocal('welcomeGiftGranted',true);
+    toast('Selamat datang! Kamu mendapatkan 10 Diamond.');
+  }else{
+    diamonds=await readLocal('diamonds',0);
+  }
+  if(window.Native)diamonds=Native.balance();$('diamondCount').textContent=String(diamonds);
+})();
+async function updateFileHash(file){
+  $('hashValue').textContent='Menghitung…';
+  try{
+    const data=await file.arrayBuffer();
+    const digest=await crypto.subtle.digest('SHA-256',data);
+    const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('');
+    $('hashValue').textContent=hex.slice(0,20)+'…';
+    $('hashValue').title=hex;
+  }catch{$('hashValue').textContent='Tidak tersedia';}
+}
+const originalLoadFile=loadFile;
+loadFile=function(file){
+  originalLoadFile(file);
+  if(selectedFile===file) updateFileHash(file);
+};
+$('giftOpen').addEventListener('click',()=>openModal('rewardModal'));
+$('settingsOpen').addEventListener('click',()=>openModal('settingsModal'));
+$('privacyOpen').addEventListener('click',()=>openModal('privacyModal'));
+function openModal(id){$(id).classList.add('open');$(id).setAttribute('aria-hidden','false');}
+function closeModal(id){$(id).classList.remove('open');$(id).setAttribute('aria-hidden','true');}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeModal(b.dataset.close)));
+document.querySelectorAll('.modal-backdrop').forEach(m=>m.addEventListener('click',e=>{if(e.target===m)closeModal(m.id);}));
+$('languageSelect').addEventListener('change',async e=>{
+  setLanguage(e.target.value);
+  await writeLocal('language',e.target.value);
+  toast(e.target.value==='id'?'Bahasa Indonesia dipilih.':'English selected.');
+});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+window.addEventListener('online',()=>{});
+window.addEventListener('offline',()=>toast(language==='id'?'Mode offline aktif.':'Offline mode is active.'));
+</script>
+<script>
+(()=>{
+const tr=(i,e)=>language==='id'?i:e;
+const swap=id=>{const o=$(id),n=o.cloneNode(true);o.replaceWith(n);return n};
+const an=swap('analyzeBtn'),rd=swap('renderBtn');
+const mk=(tag,cls,css)=>{const e=document.createElement(tag);e.className=cls;e.style.cssText=css;return e};
+const ex=mk('button','btn btn-primary','');ex.textContent='EXPORT';ex.disabled=true;rd.after(ex);
+const note=mk('div','metric-desc','margin-top:10px');ex.parentNode.after(note);
+const pick=mk('button','btn btn-secondary','display:none;width:100%;margin-top:12px');$('dropZone').after(pick);
+pick.onclick=()=>{$('fileInput').value='';$('fileInput').click()};
+$('quotaNote').style.display='none';
+const desc=id=>$(id).closest('.metric').querySelector('.metric-desc');
+const base={};['metaValue','aiValue','hashValue'].forEach(i=>{base[i]=desc(i).textContent;desc(i).style.cssText='white-space:pre-line;word-break:break-word'});
+$('fileInput').addEventListener('change',()=>{
+ pick.textContent=tr('PILIH MEDIA LAIN','CHOOSE OTHER MEDIA');pick.style.display='block';
+ ex.disabled=true;rd.textContent=translations[language].remove;note.textContent='';
+ for(const i in base)desc(i).textContent=base[i];
+ $('metaValue').textContent=tr('Belum diperiksa','Not checked');
+ $('aiValue').textContent=tr('Belum dianalisis','Not analyzed');
+ $('generatorValue').textContent=tr('Tidak diketahui','Unknown');
+});
+an.onclick=()=>{an.disabled=true;$('scanTitle').textContent=translations[language].analyzing;Native.analyze()};
+rd.onclick=()=>{rd.disabled=true;$('scanTitle').textContent=tr('Merender…','Rendering…');Native.render()};
+ex.onclick=()=>Native.export();
+const show=(r,clean)=>{
+ const ai=r.marks.filter(m=>m.startsWith('AI: ')).map(m=>m.slice(4));
+ const found=r.marks.filter(m=>!m.startsWith('AI: ')).concat(Object.entries(r.meta).map(([k,v])=>k+': '+v));
+ const none=clean?tr('Dihapus','Removed'):tr('Tidak ditemukan','Not found');
+ $('metaValue').textContent=found.length?tr('Ditemukan','Found'):none;
+ desc('metaValue').textContent=found.length?found.join('\n'):base.metaValue;
+ $('aiValue').textContent=ai.length?tr('Ada indikasi','Indicators found'):tr('Tidak ada di metadata','None in metadata');
+ desc('aiValue').textContent=ai.length?ai.join(', '):clean?tr('Watermark di dalam piksel (misalnya SynthID) tidak ikut terhapus.','Pixel watermarks (such as SynthID) are not removed.'):base.aiValue;
+ $('generatorValue').textContent=ai.find(m=>!/IPTC|label|parameter/.test(m))||r.meta.Software||none;
+};
+window.onNative=r=>{
+ an.disabled=false;
+ if(r.op==='export'){toast(r.ok?tr('Tersimpan','Saved'):tr('Gagal menyimpan','Save failed'));return}
+ rd.disabled=false;$('scanSubtitle').textContent='';
+ if(!r.ok){$('scanTitle').textContent=tr('Gagal','Failed');toast(r.error);return}
+ const clean=r.op==='render';
+ show(r,clean);
+ if(clean){
+  diamonds=Native.balance();$('diamondCount').textContent=diamonds;ex.disabled=false;note.textContent='';
+  $('hashValue').textContent=r.sha;
+  desc('hashValue').textContent=tr('Hash file bersih. SHA-256 file lama tidak berlaku lagi.','Hash of the cleaned file. The old SHA-256 no longer applies.');
+  $('scanTitle').textContent=tr('Metadata dihapus, siap diekspor','Metadata removed, ready to export');
+ }else{
+  $('scanTitle').textContent=tr('Analisis selesai','Analysis done');
+  rd.textContent=translations[language].remove+' · '+Native.cost()+' ◆';
+  note.textContent=tr('Render menghapus metadata, termasuk kredensial keaslian. Tidak menjamin lolos deteksi AI.','Rendering removes metadata, including content credentials. It does not guarantee passing AI detection.');
+ }
+};
+})();
+</script>
+<script>
+(()=>{
+  const rb=$('rewardBtn'), rs=$('rewardStatus');
+  let cdTimer=null;
+  const fmtMs=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');};
+  function render(state){
+    if(cdTimer){clearInterval(cdTimer);cdTimer=null;}
+    if(!state){rb.disabled=true;rs.textContent='';rb.textContent=language==='id'?'TONTON IKLAN':'WATCH AD';return;}
+    if(!state.integrityOk){
+      rb.disabled=true;
+      rs.textContent=language==='id'?'Data Diamond tidak valid di perangkat ini. Reward dinonaktifkan sementara.':'Diamond data is invalid on this device. Rewards are temporarily disabled.';
+      return;
+    }
+    rs.textContent=language==='id'
+      ?`Hari ini: ${state.todayCount}/${state.maxPerDay} iklan · Hadiah berikutnya: +${state.nextAmount} Diamond`
+      :`Today: ${state.todayCount}/${state.maxPerDay} ads · Next reward: +${state.nextAmount} Diamond`;
+    if(state.todayCount>=state.maxPerDay){
+      rb.disabled=true;rb.textContent=language==='id'?'BATAS HARIAN TERCAPAI':'DAILY LIMIT REACHED';
+    }else if(state.cooldownMs>0){
+      rb.disabled=true;
+      let remain=state.cooldownMs;
+      const tick=()=>{
+        rb.textContent=(language==='id'?'TERSEDIA LAGI: ':'AVAILABLE IN: ')+fmtMs(remain);
+        remain-=1000;
+        if(remain<0){clearInterval(cdTimer);cdTimer=null;refresh();}
+      };
+      tick();
+      cdTimer=setInterval(tick,1000);
+    }else{
+      rb.disabled=false;rb.textContent=language==='id'?'TONTON IKLAN':'WATCH AD';
+    }
+  }
+  function refresh(){
+    if(!window.Native){render(null);return;}
+    try{render(JSON.parse(Native.rewardState()));}catch(e){render(null);}
+  }
+  $('giftOpen').addEventListener('click',refresh);
+  rb.addEventListener('click',()=>{
+    if(!window.Native){toast(language==='id'?'Hanya tersedia di aplikasi Android.':'Only available in the Android app.');return;}
+    if(!navigator.onLine){toast(language==='id'?'Internet diperlukan untuk memuat iklan.':'Internet is required to load ads.');return;}
+    rb.disabled=true;rb.textContent=language==='id'?'MEMUAT…':'LOADING…';
+    Native.watchAd();
+  });
+  const prevOnNative=window.onNative;
+  window.onNative=r=>{
+    if(r.op==='reward'){
+      diamonds=r.diamonds;$('diamondCount').textContent=String(diamonds);
+      toast(r.message||(r.ok?(language==='id'?'Reward diterima.':'Reward received.'):(language==='id'?'Reward tidak ditambahkan.':'Reward not added.')));
+      refresh();
+      return;
+    }
+    prevOnNative&&prevOnNative(r);
+  };
+})();
+</script>
+</body>
+</html>
