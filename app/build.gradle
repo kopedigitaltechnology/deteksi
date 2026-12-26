@@ -1,0 +1,46 @@
+plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android'; id 'org.jetbrains.kotlin.plugin.compose' }
+def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+android {
+  signingConfigs { release {
+    storeFile file('release.p12'); storeType 'PKCS12'; keyAlias 'dideteksi'
+    storePassword System.getenv('KEY_PASS'); keyPassword System.getenv('KEY_PASS')
+  } }
+  buildTypes { release {
+    signingConfig signingConfigs.release; minifyEnabled true
+    proguardFiles getDefaultProguardFile('proguard-android-optimize.txt')
+  } }
+  namespace 'dideteksi.app'
+  compileSdk 35
+  ndkVersion '27.0.12077973' // dikunci, supaya hasil .so sama persis tiap build (reproducible)
+  defaultConfig {
+    // minSdk dinaikkan 21->24: alasan teknis kuat, Google Mobile Ads SDK 25.5.0 mensyaratkan minimal API 24.
+    applicationId 'dideteksi.app'; minSdk 24; targetSdk 35; versionCode 100 + run; versionName "1.0.${run}"
+    externalNativeBuild { cmake { cppFlags '-std=c++17' } }
+    // SHA-256 sertifikat penandatanganan rilis resmi (lihat kunci-rahasia-github.txt).
+    // Dipakai Security.kt untuk menolak build yang ditandatangani ulang oleh pihak lain (anti re-pack).
+    buildConfigField "String", "EXPECTED_SIG_SHA256", "\"33158171acb37fd09ab8e4432bd1670cdaf8ee40a17d7ac7f20276eecba1c64\""
+  }
+  compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+  kotlinOptions { jvmTarget = '17' }
+  externalNativeBuild { cmake { path 'src/main/cpp/CMakeLists.txt'; version '3.22.1' } }
+  buildFeatures { buildConfig true; compose true } // buildConfig: pilih Ad Unit test/produksi & cek tanda tangan. compose: UI native, tanpa WebView/HTML.
+  packaging { resources { excludes += ['/META-INF/{AL2.0,LGPL2.1}'] } }
+}
+dependencies {
+  implementation 'androidx.exifinterface:exifinterface:1.3.7'
+  implementation 'androidx.activity:activity-ktx:1.9.3'
+  implementation 'androidx.activity:activity-compose:1.9.3'
+  implementation platform('androidx.compose:compose-bom:2026.06.01')
+  implementation 'androidx.compose.ui:ui'
+  implementation 'androidx.compose.ui:ui-graphics'
+  implementation 'androidx.compose.ui:ui-tooling-preview'
+  implementation 'androidx.compose.material3:material3'
+  implementation 'androidx.compose.foundation:foundation'
+  implementation 'io.coil-kt:coil-compose:2.7.0' // render gambar native (downsampling aman, tanpa <img> HTML)
+  debugImplementation 'androidx.compose.ui:ui-tooling'
+  // AdMob Rewarded Ads (resmi) + User Messaging Platform (consent). Versi dicek 25 Des 2026;
+  // rilis resmi terbaru saat itu 25.5.0 (17 Sep 2026) — cek developers.google.com/admob/android/rel-notes
+  // kalau ada versi lebih baru saat Anda build.
+  implementation 'com.google.android.gms:play-services-ads:25.5.0'
+  implementation 'com.google.android.ump:user-messaging-platform:3.2.0'
+}
