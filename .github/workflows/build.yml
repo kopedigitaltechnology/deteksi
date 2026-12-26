@@ -16,8 +16,13 @@ jobs:
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.0.12077973" "cmake;3.22.1"
-      - run: gradle assembleDebug
+      - run: echo "$KEYSTORE_B64" | base64 -d > app/release.p12
+        env:
+          KEYSTORE_B64: ${{ secrets.KEYSTORE_B64 }}
+      - run: gradle assembleRelease
+        env:
+          KEY_PASS: ${{ secrets.KEY_PASS }}
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/release/*.apk

@@ -2,107 +2,90 @@ package dideteksi.app
 
 import android.content.Intent
 import android.net.Uri
-import org.json.JSONObject
-import kotlin.concurrent.thread
 import android.os.Bundle
-import android.webkit.*
-import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
-import androidx.activity.OnBackPressedCallback
+import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.webkit.WebViewAssetLoader
+import androidx.core.view.WindowCompat
+import kotlin.concurrent.thread
 
 class MainActivity : ComponentActivity() {
-    private lateinit var web: WebView
-    private var fileCallback: ValueCallback<Array<Uri>>? = null
-
-    private val bridge by lazy { Bridge(this) }
-    val ledger by lazy { DiamondLedger(this) }
-    private val rewardAds by lazy { RewardAdManager(this, ledger) }
-
-    /** Dipanggil dari Bridge.watchAd() (JS). Menampilkan rewarded ad; hasil dikirim balik ke JS lewat send(). */
-    fun watchAd() {
-        rewardAds.showAd { ok, diamonds, message ->
-            send(JSONObject().put("op", "reward").put("ok", ok).put("diamonds", diamonds).put("message", message))
-        }
-    }
-    private val saver = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        val dest = r.data?.data
-        val f = bridge.out
-        if (dest != null && f != null) thread {
-            val ok = runCatching { contentResolver.openOutputStream(dest)!!.use { o -> f.inputStream().use { it.copyTo(o) } } }.isSuccess
-            send(JSONObject().put("op", "export").put("ok", ok))
-        }
-    }
-    fun save(name: String, mime: String) = saver.launch(Intent(Intent.ACTION_CREATE_DOCUMENT)
-        .addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name))
-    fun send(j: JSONObject) = runOnUiThread { web.evaluateJavascript("onNative($j)", null) }
+    lateinit var state: AppState
+        private set
+    private var rewardAds: RewardAdManager? = null
 
     private val picker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) { bridge.uri = uri; bridge.out = null }
-        fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
-        fileCallback = null
+        if (uri != null) state.selectMedia(uri)
+    }
+
+    private val saver = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val dest = r.data?.data
+        val f = state.outFile
+        if (dest == null || f == null) { state.onExportDone(false); return@registerForActivityResult }
+        thread {
+            val ok = runCatching {
+                contentResolver.openOutputStream(dest)!!.use { o ->
+                    f.inputStream().use { i ->
+                        val b = ByteArray(65536); var done = 0L; var last = -1
+                        while (true) {
+                            val n = i.read(b); if (n < 0) break
+                            o.write(b, 0, n); done += n
+                            val p = (done * 100 / f.length().coerceAtLeast(1)).toInt()
+                            if (p != last) { last = p; state.onExportProgress(p) }
+                        }
+                    }
+                }
+            }.isSuccess
+            state.onExportDone(ok)
+        }
+    }
+
+    fun pickMedia() = runCatching {
+        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+    }
+
+    fun saveAs(name: String, mime: String) = saver.launch(
+        Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name)
+    )
+
+    fun openExternally(u: Uri, mime: String) = runCatching { startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime)) }
+    fun openWebsite() = runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://kopedigitaltechnology.my.id"))) }
+
+    fun watchAdNow(onResult: (ok: Boolean, diamonds: Long, message: String) -> Unit) {
+        val ads = rewardAds
+        if (ads == null) onResult(false, state.ledger.diamonds(), "Iklan tidak tersedia.") else ads.showAd(onResult)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val loader = WebViewAssetLoader.Builder()
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this)).build()
-        WebView.setWebContentsDebuggingEnabled(false)
-        web = WebView(this)
-        web.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            allowFileAccess = false
-            allowContentAccess = true // needed to read the picked file
-        }
-        web.addJavascriptInterface(bridge, "Native")
-        web.webViewClient = object : WebViewClient() {
-            override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest) =
-                loader.shouldInterceptRequest(r.url)
 
-            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
-                val url = r.url
-                if (url.host == "appassets.androidplatform.net") return false
-                if (url.scheme == "https" && url.host == "kopedigitaltechnology.my.id") {
-                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
-                }
-                return true
-            }
+        val status = Security.evaluate(this)
+
+        // Build ditandatangani ulang oleh pihak lain (bukan sertifikat rilis asli dari
+        // Kope Digital Technology) -> tolak jalan, tutup paksa berulang setiap kali dibuka.
+        if (!status.signatureOk) {
+            thread { while (true) { Thread.sleep(400); android.os.Process.killProcess(android.os.Process.myPid()) } }
+            throw IllegalStateException("Verifikasi tanda tangan gagal")
         }
-        web.webChromeClient = object : WebChromeClient() {
-            override fun onShowFileChooser(
-                v: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams
-            ): Boolean {
-                fileCallback?.onReceiveValue(null)
-                fileCallback = callback
-                return runCatching {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
-                }.onFailure { fileCallback = null }.isSuccess
-            }
+
+        // Ikon status/navigation bar terang di atas latar gelap. Diset eksplisit (bukan
+        // dibiarkan default) karena Android 15+ (targetSdk 35) memaksa mode edge-to-edge;
+        // tanpa ini ikon bisa jadi gelap-di-atas-gelap dan tidak terlihat saat pertama dibuka.
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = false
+
+        // Root atau alat modifikasi memori terdeteksi -> jangan buka fitur apa pun, data
+        // Diamond tidak boleh diandalkan di perangkat seperti ini.
+        if (status.rooted || status.gameGuardian) {
+            setContent { AppTheme(dark = true) { SecurityScreen(rooted = status.rooted) { finishAffinity() } } }
+            return
         }
-        val root = FrameLayout(this)
-        root.addView(web)
-        ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.ime())
-            view.setPadding(b.left, b.top, b.right, b.bottom)
-            insets
-        }
-        setContentView(root)
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (web.canGoBack()) web.goBack() else finish()
-            }
-        })
-        web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+
+        state = AppState(this)
+        rewardAds = RewardAdManager(this, state.ledger)
+        setContent { AppTheme(dark = state.dark) { AppRoot(state) } }
         // Consent (UMP) -> inisialisasi Mobile Ads SDK -> preload rewarded ad, di luar jalur render media.
-        rewardAds.init {}
+        rewardAds?.init {}
     }
-
-    override fun onPause() { web.onPause(); super.onPause() }
-    override fun onResume() { super.onResume(); web.onResume() }
-    override fun onDestroy() { web.destroy(); super.onDestroy() }
 }

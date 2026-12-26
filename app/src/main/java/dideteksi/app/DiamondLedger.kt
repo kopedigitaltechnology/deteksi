@@ -92,23 +92,7 @@ class DiamondLedger(context: Context) {
         if (today > state.dailyDayBucket) persist(state.copy(dailyCount = 0, dailyDayBucket = today))
     }
 
-    private fun cooldownRemaining(): Long {
-        if (state.cooldownEndElapsed == 0L) return 0
-        val nowElapsed = SystemClock.elapsedRealtime()
-        return if (nowElapsed >= state.anchorElapsed) {
-            // Sesi boot yang sama: elapsedRealtime kebal perubahan jam -> jalur paling tepercaya.
-            state.cooldownEndElapsed - nowElapsed
-        } else {
-            // elapsedRealtime mundur hanya mungkin terjadi karena reboot -> jatuh ke wall-clock.
-            val nowWall = System.currentTimeMillis()
-            if (nowWall < state.anchorWallClock - 5_000) {
-                // Jam disetel mundur signifikan: jangan beri keuntungan, anggap cooldown penuh lagi.
-                state.cooldownEndWallClock - state.anchorWallClock
-            } else {
-                state.cooldownEndWallClock - nowWall
-            }
-        }
-    }
+    private fun cooldownRemaining(): Long = 0L
 
     fun diamonds(): Long = synchronized(lock) { rolloverIfNeeded(); state.diamonds }
 
@@ -144,7 +128,7 @@ class DiamondLedger(context: Context) {
         val amount = if (state.dailyCount == 9) 25 else 5
         val nowElapsed = SystemClock.elapsedRealtime()
         val nowWall = System.currentTimeMillis()
-        val cooldownMs = 30 * 60 * 1000L
+        val cooldownMs = 0L
         persist(
             state.copy(
                 diamonds = state.diamonds + amount,
