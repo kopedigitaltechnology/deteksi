@@ -11,9 +11,12 @@ import java.net.Socket
 /**
  * Hasil evaluasi keamanan perangkat/instalasi, dicek sekali saat onCreate.
  *
- * - signatureOk=false  -> build ini ditandatangani oleh sertifikat LAIN (bukan rilis asli),
- *   artinya sumber/APK sudah dikemas ulang pihak lain. MainActivity menutup paksa aplikasi
- *   berulang kali untuk kasus ini (lihat MainActivity.onCreate).
+ * - signatureOk=false  -> sertifikat yang benar-benar menandatangani APK ini TIDAK cocok
+ *   dengan BuildConfig.EXPECTED_SIG_SHA256. Ini terjadi baik kalau APK memang dikemas ulang
+ *   pihak lain, MAUPUN kalau keystore di GitHub Secrets dan nilai EXPECTED_SIG_SHA256 di
+ *   build.gradle tidak sinkron (salah satu baru diganti tapi yang lain belum). Supaya kasus
+ *   kedua (salah konfigurasi sendiri) tidak membingungkan, MainActivity TIDAK silent-crash;
+ *   ia menampilkan actualSigSha256 di layar supaya gampang dicocokkan dengan yang diharapkan.
  * - rooted / gameGuardian -> perangkat pengguna yang terdeteksi root atau memakai alat
  *   modifikasi memori. Aplikasi TIDAK force-close, tapi hanya menampilkan SecurityScreen
  *   dan menolak membuka fitur apa pun, supaya saldo Diamond tidak bisa dimanipulasi.
@@ -24,7 +27,12 @@ import java.net.Socket
  * 100% anti-root atau anti-modifikasi-memori; pengguna yang sangat mahir masih punya celah.
  * Tujuannya menghalangi mayoritas kasus umum, bukan klaim tidak bisa ditembus sama sekali.
  */
-data class SecurityStatus(val signatureOk: Boolean, val rooted: Boolean, val gameGuardian: Boolean)
+data class SecurityStatus(
+    val signatureOk: Boolean,
+    val actualSigSha256: String?,
+    val rooted: Boolean,
+    val gameGuardian: Boolean
+)
 
 object Security {
 
@@ -33,9 +41,11 @@ object Security {
         // dan banyak emulator/dev-device "ter-root" secara wajar) supaya developer tidak
         // ikut terkunci saat mencoba aplikasinya sendiri. Build rilis (yang dipakai pengguna
         // akhir lewat GitHub Actions) selalu BuildConfig.DEBUG == false.
-        if (BuildConfig.DEBUG) return SecurityStatus(true, false, false)
+        if (BuildConfig.DEBUG) return SecurityStatus(true, null, false, false)
+        val actual = actualSignatureSha256(ctx)
         return SecurityStatus(
-            signatureOk = verifySignature(ctx),
+            signatureOk = actual != null && actual.equals(BuildConfig.EXPECTED_SIG_SHA256, ignoreCase = true),
+            actualSigSha256 = actual,
             rooted = isRooted(ctx),
             gameGuardian = isGameGuardianPresent(ctx)
         )
@@ -46,22 +56,21 @@ object Security {
         return d.joinToString("") { "%02x".format(it) }
     }
 
-    /** Anti re-pack: tolak kalau sertifikat penandatanganan bukan sertifikat rilis resmi. */
-    private fun verifySignature(ctx: Context): Boolean = runCatching {
+    /** Sidik jari SHA-256 dari sertifikat yang BENAR-BENAR menandatangani APK yang sedang berjalan. */
+    private fun actualSignatureSha256(ctx: Context): String? = runCatching {
         val pm = ctx.packageManager
-        val sha256 = if (Build.VERSION.SDK_INT >= 28) {
+        if (Build.VERSION.SDK_INT >= 28) {
             val info = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-            val signer = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return false
+            val signer = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return null
             digestHex(signer.toByteArray())
         } else {
             @Suppress("DEPRECATION")
             val info = pm.getPackageInfo(ctx.packageName, PackageManager.GET_SIGNATURES)
             @Suppress("DEPRECATION")
-            val signer = info.signatures?.firstOrNull() ?: return false
+            val signer = info.signatures?.firstOrNull() ?: return null
             digestHex(signer.toByteArray())
         }
-        sha256.equals(BuildConfig.EXPECTED_SIG_SHA256, ignoreCase = true)
-    }.getOrDefault(false)
+    }.getOrNull()
 
     private val ROOT_PACKAGES = listOf(
         "com.topjohnwu.magisk", "eu.chainfire.supersu", "com.noshufou.android.su",

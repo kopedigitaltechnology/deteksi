@@ -62,18 +62,28 @@ class MainActivity : ComponentActivity() {
 
         val status = Security.evaluate(this)
 
-        // Build ditandatangani ulang oleh pihak lain (bukan sertifikat rilis asli dari
-        // Kope Digital Technology) -> tolak jalan, tutup paksa berulang setiap kali dibuka.
-        if (!status.signatureOk) {
-            thread { while (true) { Thread.sleep(400); android.os.Process.killProcess(android.os.Process.myPid()) } }
-            throw IllegalStateException("Verifikasi tanda tangan gagal")
-        }
-
         // Ikon status/navigation bar terang di atas latar gelap. Diset eksplisit (bukan
         // dibiarkan default) karena Android 15+ (targetSdk 35) memaksa mode edge-to-edge;
         // tanpa ini ikon bisa jadi gelap-di-atas-gelap dan tidak terlihat saat pertama dibuka.
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = false
+
+        // Sertifikat penandatanganan tidak cocok dengan yang diharapkan: ini bisa berarti APK
+        // dikemas ulang pihak lain, TAPI dalam praktik jauh lebih sering berarti GitHub Secrets
+        // (keystore) dan EXPECTED_SIG_SHA256 di build.gradle belum sinkron. Tampilkan kedua
+        // sidik jari supaya gampang dicocokkan, bukan menutup paksa tanpa keterangan: menolak
+        // menjalankan fitur apa pun sudah cukup menghentikan APK yang memang dikemas ulang,
+        // tanpa membuat developer sendiri buta saat salah konfigurasi.
+        if (!status.signatureOk) {
+            setContent {
+                AppTheme(dark = true) {
+                    SignatureMismatchScreen(expected = BuildConfig.EXPECTED_SIG_SHA256, actual = status.actualSigSha256) {
+                        finishAffinity()
+                    }
+                }
+            }
+            return
+        }
 
         // Root atau alat modifikasi memori terdeteksi -> jangan buka fitur apa pun, data
         // Diamond tidak boleh diandalkan di perangkat seperti ini.
