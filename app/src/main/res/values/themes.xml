@@ -1,0 +1,9 @@
+<resources>
+  <!-- Latar gelap sebelum Compose sempat menggambar, supaya tidak ada kedipan putih khas web view. -->
+  <style name="Theme.App" parent="android:Theme.Material.NoActionBar">
+    <item name="android:windowBackground">#0b1020</item>
+    <item name="android:statusBarColor">#0b1020</item>
+    <item name="android:navigationBarColor">#0b1020</item>
+    <item name="android:windowNoTitle">true</item>
+  </style>
+</resources>
