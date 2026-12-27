@@ -88,7 +88,12 @@ fun TopBar(state: AppState) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(R.mipmap.ic_launcher), contentDescription = null,
+                // Sengaja BUKAN R.mipmap.ic_launcher: itu "adaptive icon" (XML, bukan gambar
+                // polos), dan painterResource() Compose tidak mendukungnya — persis ini yang
+                // menyebabkan "IllegalArgumentException: Only VectorDrawables and rasterized
+                // asset types are supported" saat aplikasi baru mulai menggambar. ic_fg adalah
+                // PNG polos (lapisan depan ikon yang sama), aman dipakai di sini.
+                painter = painterResource(R.drawable.ic_fg), contentDescription = null,
                 modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
             )
             Spacer(Modifier.width(10.dp))
