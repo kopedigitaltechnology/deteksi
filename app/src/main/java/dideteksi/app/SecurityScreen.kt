@@ -152,6 +152,48 @@ fun CrashDiagnosisScreen(t: Throwable, lang: Lang = Lang.ID, onExit: () -> Unit)
     }
 }
 
+/**
+ * Sama seperti CrashDiagnosisScreen, tapi untuk crash yang direkam CrashRecorder dari
+ * peluncuran SEBELUMNYA (sudah berupa teks tersimpan, bukan objek Throwable yang masih hidup).
+ */
+@Composable
+fun CrashDiagnosisTextScreen(text: String, lang: Lang = Lang.ID, onExit: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF0B1020)).padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            LineIcon(Ic.Warning, color = Color(0xFFFF6B6B), size = 56.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Aplikasi Sempat Berhenti Sendiri", color = Color.White, fontSize = 17.sp,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Ini pesan error dari saat itu. Foto layar ini dan kirimkan.",
+                color = Color(0xFF98A4C2), fontSize = 12.sp, textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(16.dp))
+            SelectionContainer {
+                Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF151C30)) {
+                    Text(
+                        text, color = Color.White, fontSize = 10.sp, fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(12.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            Button(
+                onClick = onExit,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A5CFF)),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text("LANJUTKAN", fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
 @Composable
 private fun HashBox(label: String, value: String) {
     Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF151C30)) {

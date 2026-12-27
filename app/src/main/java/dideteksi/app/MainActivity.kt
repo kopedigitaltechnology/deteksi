@@ -59,10 +59,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Jaring pengaman terakhir: kalau ADA SAJA yang gagal tak terduga di bawah ini (termasuk
-        // hal yang belum kepikiran saat ini), tampilkan layarnya alih-alih force-close diam-diam
-        // yang tidak bisa didiagnosis dari screenshot/video. Ini yang membuat masalah ROM tertentu
-        // (lihat catatan di Security.kt) langsung kelihatan, bukan cuma "tiba-tiba berhenti".
+        // Dipasang paling awal, sebelum apa pun lain: menangkap crash di thread mana pun,
+        // termasuk yang terjadi SETELAH onCreate selesai (misalnya saat Compose baru mulai
+        // menggambar frame pertama lewat Choreographer) — try-catch biasa di bawah tidak bisa
+        // menangkap itu karena sudah di luar stack onCreate saat itu terjadi.
+        CrashRecorder.install(this)
+        val lastCrash = CrashRecorder.consumeLastCrash(this)
+        if (lastCrash != null) {
+            setContent { AppTheme(dark = true) { CrashDiagnosisTextScreen(lastCrash) { recreate() } } }
+            return
+        }
+
+        // Jaring pengaman kedua: kalau ADA SAJA yang gagal tak terduga SECARA LANGSUNG di sini
+        // (termasuk hal yang belum kepikiran saat ini), tampilkan layarnya alih-alih force-close
+        // diam-diam yang tidak bisa didiagnosis dari screenshot/video.
         try {
             onCreateInner()
         } catch (t: Throwable) {
