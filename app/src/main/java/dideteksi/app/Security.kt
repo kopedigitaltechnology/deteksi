@@ -88,22 +88,29 @@ object Security {
         ctx.packageManager.getPackageInfo(pkg, 0); true
     }.getOrDefault(false)
 
-    private fun isRooted(ctx: Context): Boolean {
-        if (Build.TAGS?.contains("test-keys") == true) return true
-        if (ROOT_PATHS.any { File(it).exists() }) return true
-        if (ROOT_PACKAGES.any { isPackageInstalled(ctx, it) }) return true
+    // Setiap baris di bawah dibungkus runCatching SENDIRI-SENDIRI (bukan satu runCatching besar
+    // di luar): sebagian ROM (MIUI/HyperOS dkk) melempar SecurityException untuk path tertentu
+    // yang di ROM lain aman-aman saja. Kalau satu baris dibungkus bersama yang lain, satu ROM
+    // aneh pada satu path bisa membatalkan seluruh pengecekan, bahkan — sebelum ini dibungkus
+    // per-baris — sempat bikin seluruh aplikasi force-close saat baru dibuka (bukan cuma gagal
+    // deteksi root-nya).
+    private fun isRooted(ctx: Context): Boolean = runCatching {
+        if (runCatching { Build.TAGS?.contains("test-keys") == true }.getOrDefault(false)) return@runCatching true
+        if (ROOT_PATHS.any { p -> runCatching { File(p).exists() }.getOrDefault(false) }) return@runCatching true
+        if (ROOT_PACKAGES.any { isPackageInstalled(ctx, it) }) return@runCatching true
         val suOnPath = runCatching {
             Runtime.getRuntime().exec(arrayOf("which", "su")).inputStream.bufferedReader().readLine() != null
         }.getOrDefault(false)
-        if (suOnPath) return true
-        return runCatching { File("/system").canWrite() || File("/system/system").canWrite() }.getOrDefault(false)
-    }
+        if (suOnPath) return@runCatching true
+        runCatching { File("/system").canWrite() }.getOrDefault(false) ||
+            runCatching { File("/system/system").canWrite() }.getOrDefault(false)
+    }.getOrDefault(false)
 
     private val GG_PACKAGES = listOf("org.gameguardian", "org.ggbox", "catch_.me.if.you.can", "com.gg.gameguardian")
     private val SUSPICIOUS_MAP_TOKENS = listOf("gameguardian", "gg_mem", "frida", "xposed", "substrate", "re.frida.server")
 
-    private fun isGameGuardianPresent(ctx: Context): Boolean {
-        if (GG_PACKAGES.any { isPackageInstalled(ctx, it) }) return true
+    private fun isGameGuardianPresent(ctx: Context): Boolean = runCatching {
+        if (GG_PACKAGES.any { isPackageInstalled(ctx, it) }) return@runCatching true
         // pustaka yang disuntikkan alat modifikasi memori/hook biasanya tampak di maps proses sendiri
         val mapsHit = runCatching {
             File("/proc/self/maps").readLines().any { line ->
@@ -111,12 +118,12 @@ object Security {
                 SUSPICIOUS_MAP_TOKENS.any { t -> l.contains(t) }
             }
         }.getOrDefault(false)
-        if (mapsHit) return true
+        if (mapsHit) return@runCatching true
         // port default server Frida (dipakai juga oleh sejumlah alat modifikasi memori berbasis hook)
         val fridaPort = runCatching {
             Socket().use { s -> s.connect(InetSocketAddress("127.0.0.1", 27042), 150); true }
         }.getOrDefault(false)
-        if (fridaPort) return true
-        return Debug.isDebuggerConnected()
-    }
+        if (fridaPort) return@runCatching true
+        runCatching { Debug.isDebuggerConnected() }.getOrDefault(false)
+    }.getOrDefault(false)
 }

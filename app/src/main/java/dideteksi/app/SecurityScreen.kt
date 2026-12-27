@@ -97,6 +97,61 @@ fun SignatureMismatchScreen(expected: String, actual: String?, lang: Lang = Lang
     }
 }
 
+/**
+ * Jaring pengaman terakhir di MainActivity.onCreate: kalau ada error tak terduga yang belum
+ * kepikiran (bukan root/GameGuardian/sertifikat), tampilkan ini alih-alih force-close diam-diam,
+ * supaya pesan errornya bisa difoto dan dikirim untuk diperbaiki.
+ */
+@Composable
+fun CrashDiagnosisScreen(t: Throwable, lang: Lang = Lang.ID, onExit: () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().background(Color(0xFF0B1020)).padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            LineIcon(Ic.Warning, color = Color(0xFFFF6B6B), size = 56.dp)
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Ada Error Saat Membuka Aplikasi", color = Color.White, fontSize = 17.sp,
+                fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                "Foto layar ini dan kirimkan supaya bisa diperbaiki.",
+                color = Color(0xFF98A4C2), fontSize = 12.sp, textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(16.dp))
+            SelectionContainer {
+                Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF151C30)) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(
+                            t::class.qualifiedName ?: t.toString(), color = Color(0xFFFFC56B),
+                            fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            t.message ?: "(tanpa pesan)", color = Color.White,
+                            fontSize = 11.sp, fontFamily = FontFamily.Monospace
+                        )
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            t.stackTrace.take(6).joinToString("\n") { "  at $it" },
+                            color = Color(0xFF98A4C2), fontSize = 9.sp, fontFamily = FontFamily.Monospace
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(22.dp))
+            Button(
+                onClick = onExit,
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A5CFF)),
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text(Str.insecureExit.of(lang), fontWeight = FontWeight.Bold) }
+        }
+    }
+}
+
 @Composable
 private fun HashBox(label: String, value: String) {
     Surface(shape = RoundedCornerShape(12.dp), color = Color(0xFF151C30)) {

@@ -59,7 +59,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Jaring pengaman terakhir: kalau ADA SAJA yang gagal tak terduga di bawah ini (termasuk
+        // hal yang belum kepikiran saat ini), tampilkan layarnya alih-alih force-close diam-diam
+        // yang tidak bisa didiagnosis dari screenshot/video. Ini yang membuat masalah ROM tertentu
+        // (lihat catatan di Security.kt) langsung kelihatan, bukan cuma "tiba-tiba berhenti".
+        try {
+            onCreateInner()
+        } catch (t: Throwable) {
+            setContent { AppTheme(dark = true) { CrashDiagnosisScreen(t) { finishAffinity() } } }
+        }
+    }
 
+    private fun onCreateInner() {
         val status = Security.evaluate(this)
 
         // Ikon status/navigation bar terang di atas latar gelap. Diset eksplisit (bukan
