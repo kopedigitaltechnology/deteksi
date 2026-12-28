@@ -61,10 +61,8 @@ fun AppRoot(state: AppState) {
                 }
             }
         }
-        if (showGuide) AlertDialog(onDismissRequest = { showGuide = false },
-            confirmButton = { TextButton({ showGuide = false }) { Text("Mengerti") } },
-            title = { Text("Panduan") },
-            text = { Text("1. Ketuk Pilih File.\n2. Tunggu analisis otomatis.\n3. Tekan Hapus Deteksi AI (memakai Diamond).\n4. Ekspor hasilnya.") })
+        if (showGuide) GuideDialog { showGuide = false }
+        if (state.askPick) PickDialog(state)
         ProcessingOverlay(visible = state.overlayVisible, progress = state.overlayProgress, label = state.overlayLabel)
         ToastHost(state)
         if (state.needDiamond) NeedDiamond(state)
@@ -77,80 +75,19 @@ fun AppRoot(state: AppState) {
 
 @Composable
 fun MediaCard(state: AppState) {
-    Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Column {
-            Column(Modifier.padding(18.dp, 16.dp, 18.dp, 0.dp)) {
-                Text(Str.mediaInputTitle.of(state.lang), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                Text(Str.mediaInputSub.of(state.lang), color = mutedColor(), fontSize = 12.sp)
+    val u = state.uri ?: return
+    Reveal(0, Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFF0C0830)).padding(12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                if (state.mime.startsWith("image/")) AsyncImage(model = u, contentDescription = null,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp), contentScale = ContentScale.Fit)
+                else VideoPlayer(u)
             }
-            Box(
-                Modifier.padding(12.dp).fillMaxWidth().height(300.dp)
-                    .clip(RoundedCornerShape(22.dp)).background(Color(0xFF060912))
-            ) {
-                val u = state.uri
-                if (u == null) {
-                    EmptyMediaPrompt(state)
-                } else if (state.mime.startsWith("image/")) {
-                    AsyncImage(model = u, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-                } else {
-                    VideoPreviewCard(state)
-                }
-            }
-            if (state.uri != null) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp, 0.dp, 14.dp, 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 8.dp)) {
-                        Text(state.fileName, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            formatSize(state.fileSize) + " · " + (if (state.mime.startsWith("image/")) "Gambar" else "Video"),
-                            fontSize = 11.sp, color = mutedColor()
-                        )
-                    }
-                    TextButton(onClick = { state.pickMedia() }) {
-                        Text(Str.pickOther.of(state.lang), fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
+            Text(state.fileName + "  (" + formatSize(state.fileSize) + ")", fontSize = 12.sp, maxLines = 1,
+                overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 10.dp))
+            NeonButton("Pilih media lain") { state.pickMedia() }
         }
-    }
-}
-
-@Composable
-fun EmptyMediaPrompt(state: AppState) {
-    Column(
-        Modifier.fillMaxSize().clickable { state.pickMedia() }.padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        LineIcon(Ic.Upload, color = Color(0xFF8B93FF), size = 52.dp)
-        Spacer(Modifier.height(14.dp))
-        Text(Str.dropTitle.of(state.lang), color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.height(6.dp))
-        Text(Str.dropDesc.of(state.lang), color = Color(0xFF98A4C2), fontSize = 12.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = { state.pickMedia() }, colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF6A5CFF)),
-            shape = RoundedCornerShape(16.dp)) {
-            Text(Str.pickBtn.of(state.lang), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        }
-    }
-}
-
-@Composable
-fun VideoPreviewCard(state: AppState) {
-    Box(Modifier.fillMaxSize().clickable { state.openVideoExternally() }) {
-        val bmp = state.previewBitmap
-        if (bmp != null) {
-            Image(bitmap = bmp.asImageBitmap(), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        }
-        Box(
-            Modifier.align(Alignment.Center).size(58.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)),
-            contentAlignment = Alignment.Center
-        ) { LineIcon(Ic.Play, color = Color.White, size = 24.dp) }
     }
 }
 
@@ -158,22 +95,13 @@ fun VideoPreviewCard(state: AppState) {
 fun ScanCard(state: AppState) {
     Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp)) {
-            Text(Str.scannerTitle.of(state.lang), fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(Str.scannerSub.of(state.lang), color = mutedColor(), fontSize = 12.sp)
-            Spacer(Modifier.height(14.dp))
             StatusRow(state)
-            if (state.uri != null) {
-                Spacer(Modifier.height(4.dp))
-                MetricRow(Str.formatLabel.of(state.lang), formatInfoLine(state))
-                state.origin.forEach { (k, v) -> MetricRow(k, v) }
-                MetricRow(Str.metaLabel.of(state.lang), if (state.meta.isEmpty()) Str.none.of(state.lang) else state.meta.keys.joinToString(", "))
-                MetricRow(Str.aiLabel.of(state.lang), state.marks.filterNot { it.startsWith("APP: ") }.joinToString(", ").ifEmpty { Str.none.of(state.lang) }, last = state.sha == null)
-                if (state.sha != null) MetricRow(Str.hashLabel.of(state.lang), state.sha ?: "", last = true)
-                Spacer(Modifier.height(16.dp))
-                ActionButtons(state)
-                Spacer(Modifier.height(10.dp))
-                Text(Str.noteRender.of(state.lang), color = mutedColor(), fontSize = 11.sp)
-            }
+            val done = state.scanState == ScanState.ANALYZED || state.scanState == ScanState.RENDERED
+            if (done && state.origin.isEmpty()) Text("Tidak ada jejak yang ditemukan pada file ini.", fontSize = 13.sp,
+                modifier = Modifier.padding(vertical = 12.dp))
+            state.origin.entries.forEachIndexed { i, e -> key(state.uri, e.key) { Reveal(i * 120, Modifier.fillMaxWidth()) { Column { MetricRow(e.key, e.value) } } } }
+            Spacer(Modifier.height(12.dp))
+            ActionButtons(state)
         }
     }
 }

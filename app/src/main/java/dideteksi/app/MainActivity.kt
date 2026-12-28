@@ -14,8 +14,26 @@ class MainActivity : ComponentActivity() {
         private set
     private var rewardAds: RewardAdManager? = null
 
-    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) state.selectMedia(uri)
+    private var wantVideo = false
+
+    private val gallery = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.data?.let { state.selectMedia(it) }
+    }
+
+    private val permission = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        if (res.any { it.value && it.key != android.Manifest.permission.ACCESS_MEDIA_LOCATION }) {
+            val base = if (wantVideo) android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                else android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            runCatching { gallery.launch(Intent(Intent.ACTION_PICK, base)) }.onFailure { state.toast = "Galeri tidak ditemukan." }
+        } else state.toast = "Izin ditolak. Aktifkan di Pengaturan aplikasi."
+    }
+
+    fun openGallery(video: Boolean) {
+        wantVideo = video
+        val p = if (android.os.Build.VERSION.SDK_INT >= 33)
+            arrayOf(android.Manifest.permission.READ_MEDIA_IMAGES, android.Manifest.permission.READ_MEDIA_VIDEO)
+        else arrayOf(android.Manifest.permission.READ_EXTERNAL_STORAGE)
+        permission.launch(if (android.os.Build.VERSION.SDK_INT >= 29) p + android.Manifest.permission.ACCESS_MEDIA_LOCATION else p)
     }
 
     private val saver = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -40,9 +58,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    fun pickMedia() = runCatching {
-        picker.launch(arrayOf("image/*", "video/*"))
-    }
+    fun pickMedia() { state.askPick = true }
 
     fun saveAs(name: String, mime: String) = saver.launch(
         Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(mime).putExtra(Intent.EXTRA_TITLE, name)

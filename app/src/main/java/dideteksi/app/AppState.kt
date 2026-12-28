@@ -22,6 +22,8 @@ class AppState(private val activity: MainActivity) {
 
     var onboarding by mutableStateOf(false); private set
     var needDiamond by mutableStateOf(false)
+    var askPick by mutableStateOf(false)
+    fun openGallery(video: Boolean) { askPick = false; activity.openGallery(video) }
     var origin by mutableStateOf<Map<String, String>>(emptyMap()); private set
     fun finishOnboarding() { activity.getSharedPreferences("onboard", 0).edit().putBoolean("need", false).apply(); onboarding = false }
 

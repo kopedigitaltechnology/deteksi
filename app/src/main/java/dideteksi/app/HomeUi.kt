@@ -64,33 +64,21 @@ private fun Pill(onClick: () -> Unit, modifier: Modifier = Modifier, content: @C
 
 @Composable
 fun HomeHeader(state: AppState, onReward: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 16.dp)) {
-        Column(Modifier.weight(1f)) {
-            Label("AI Detection", 27)
-            Text("Remover", fontSize = 32.sp, fontWeight = FontWeight.Black,
-                style = TextStyle(brush = Brush.horizontalGradient(listOf(Color(0xFFD9A0FF), Color(0xFF4F7BFF)))))
-            Label("Analisis dan penghapusan\ndeteksi AI", 13, false, Soft)
-        }
-        Pill(onReward) {
-            Glyph(0, Gold)
-            Column(Modifier.padding(horizontal = 10.dp)) { Label("Saldo"); Label("${state.diamonds}", 16) }
-            Label("+", 20)
-        }
+    Column(Modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Label("AI Detection", 27)
+        Text("Remover", fontSize = 32.sp, fontWeight = FontWeight.Black,
+            style = TextStyle(brush = Brush.horizontalGradient(listOf(Color(0xFFD9A0FF), Color(0xFF4F7BFF)))))
+        Label("Analisis dan penghapusan deteksi AI", 13, false, Soft)
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Pill(onReward, Modifier.weight(1f).height(54.dp)) {
-            Glyph(0, Gold, 24.dp)
-            Label("Saldo Anda", 11, modifier = Modifier.weight(1f).padding(start = 6.dp))
-            LineIcon(Ic.Diamond, Color(0xFF4FD8FF), 18.dp)
-            Label(" ${state.diamonds}  ›", 15)
-        }
-        Pill(onReward, Modifier.weight(1f).height(54.dp)) {
-            LineIcon(Ic.Gift, Color(0xFFC77DFF), 26.dp)
-            val i = state.rewardInfo
-            Label(if (i.canWatch) "Tonton Iklan\nDapat ${i.nextAmount}" else "Batas hari ini\ntercapai", 11,
-                modifier = Modifier.weight(1f).padding(start = 8.dp))
-            Label("›", 18)
-        }
+    Row(Modifier.fillMaxWidth().glass(28.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        LineIcon(Ic.Diamond, Color(0xFF4FD8FF), 22.dp)
+        Label("Saldo Anda", 13, modifier = Modifier.weight(1f).padding(start = 8.dp))
+        Label("${state.diamonds}", 18)
+    }
+    Pill(onReward, Modifier.fillMaxWidth().height(56.dp)) {
+        LineIcon(Ic.Gift, Gold, 26.dp)
+        Label("Tonton iklan dan dapatkan diamond", 13, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        Label("›", 20)
     }
 }
 
