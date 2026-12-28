@@ -54,7 +54,7 @@ fun NeedDiamond(state: AppState) {
     Dialog(onDismissRequest = { state.needDiamond = false }) {
         Column(Modifier.scale(pop.value).clip(RoundedCornerShape(28.dp)).background(Glow).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
-            LineIcon(Ic.Diamond, color = Color(0xFF4FD8FF), size = 64.dp, modifier = Modifier.scale(pulse))
+            LineIcon(Ic.Diamond, color = Color(0xFF4FD8FF), size = 64.dp, modifier = Modifier.graphicsLayer { scaleX = pulse; scaleY = pulse })
             Spacer(Modifier.height(16.dp))
             val can = state.rewardInfo.canWatch
             Text(if (can) "Diamond Anda tidak cukup, tonton iklan untuk mendapatkan diamond." else LIMIT_MSG,

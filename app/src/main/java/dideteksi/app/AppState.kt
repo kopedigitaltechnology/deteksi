@@ -22,8 +22,6 @@ class AppState(private val activity: MainActivity) {
 
     var onboarding by mutableStateOf(false); private set
     var needDiamond by mutableStateOf(false)
-    var askPick by mutableStateOf(false)
-    fun openGallery(video: Boolean) { askPick = false; activity.openGallery(video) }
     var origin by mutableStateOf<Map<String, String>>(emptyMap()); private set
     fun finishOnboarding() { activity.getSharedPreferences("onboard", 0).edit().putBoolean("need", false).apply(); onboarding = false }
 
@@ -115,7 +113,6 @@ class AppState(private val activity: MainActivity) {
             var ok = false
             runCatching {
                 val image = mime.startsWith("image/")
-                if (!image) activity.runOnUiThread { previewBitmap = MediaOps.videoThumbnail(activity, u) }
                 val r = MediaOps.scan(activity, u, image) { p -> bump(p) }
                 val c = MediaOps.cost(activity, u)
                 val o = originInfo(activity, u, image, fileName, r)
@@ -133,7 +130,13 @@ class AppState(private val activity: MainActivity) {
 
     fun removeAiDetection() {
         val u = uri ?: return
-        if (diamonds < cost) { needDiamond = true; return }
+        // Biaya dihitung ULANG dari file asli di sini, bukan dipercaya dari field `cost`
+        // yang sudah ditampilkan ke UI sejak analisis — supaya mengubah tampilan biaya
+        // (mis. lewat Frida meng-hook getter state) tidak mengubah jumlah yang sungguh dipotong.
+        val real = MediaOps.cost(activity, u)
+        if (real <= 0) { scanState = ScanState.FAILED; errorMsg = "Gagal menghitung biaya."; return }
+        cost = real
+        if (diamonds < real) { needDiamond = true; return }
         scanState = ScanState.RENDERING
         begin(Str.rendering.of(lang))
         thread {
@@ -146,7 +149,7 @@ class AppState(private val activity: MainActivity) {
                 else MediaOps.renderVideo(activity, u, n, ext == "webm") { p -> bump(p) }
                 val om = MediaOps.mimeFor(ext, image)
                 // Potongan sesungguhnya (atomik, tervalidasi ulang) baru di sini, setelah render berhasil.
-                check(ledger.spend(cost.toLong())) { "Diamond tidak cukup" }
+                check(ledger.spend(real.toLong())) { "Diamond tidak cukup" }
                 val r = MediaOps.scan(activity, Uri.fromFile(n), image, base = 70) { p -> bump(p) }
                 val digest = MediaOps.sha256(n)
                 val o = originInfo(activity, Uri.fromFile(n), image, "bersih", r)

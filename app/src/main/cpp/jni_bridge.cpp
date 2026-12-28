@@ -11,6 +11,7 @@
 #include <vector>
 #include <string>
 #include "strip_metadata.h"
+#include "pricing.h"
 
 using namespace core;
 
@@ -28,4 +29,16 @@ Java_dideteksi_app_NativeCore_stripImage(JNIEnv* env, jobject, jbyteArray input)
     } catch (const std::exception&) {
         return nullptr; // Kotlin: null berarti jatuh ke render ulang (format tidak dikenali/rusak)
     }
+}
+
+// Diberi nama generik (bukan "price"/"cost") supaya tidak langsung kelihatan
+// fungsinya apa cuma dari daftar simbol JNI di APK.
+extern "C" JNIEXPORT jint JNICALL
+Java_dideteksi_app_NativeCore_metricA(JNIEnv*, jobject, jlong bytes) {
+    return core::priceForImage(static_cast<uint64_t>(bytes));
+}
+
+extern "C" JNIEXPORT jint JNICALL
+Java_dideteksi_app_NativeCore_metricB(JNIEnv*, jobject, jlong ms) {
+    return core::priceForVideo(static_cast<uint64_t>(ms));
 }

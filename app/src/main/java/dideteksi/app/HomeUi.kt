@@ -32,7 +32,7 @@ private fun Label(t: String, size: Int = 12, bold: Boolean = true, color: Color 
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
 @Composable
-fun Waves() = Canvas(Modifier.fillMaxSize().background(Color(0xFF05031A))) {
+fun Waves() = Canvas(Modifier.fillMaxSize().graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).background(Color(0xFF05031A))) {
     val w = size.width; val h = size.height
     listOf(.08f, .42f, .84f).forEach { y ->
         val p = Path().apply { moveTo(-50f, h * y + 120f); cubicTo(w * .3f, h * y - 150f, w * .6f, h * y + 190f, w + 50f, h * y - 110f) }
@@ -70,15 +70,20 @@ fun HomeHeader(state: AppState, onReward: () -> Unit) {
             style = TextStyle(brush = Brush.horizontalGradient(listOf(Color(0xFFD9A0FF), Color(0xFF4F7BFF)))))
         Label("Analisis dan penghapusan deteksi AI", 13, false, Soft)
     }
-    Row(Modifier.fillMaxWidth().glass(28.dp).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        LineIcon(Ic.Diamond, Color(0xFF4FD8FF), 22.dp)
-        Label("Saldo Anda", 13, modifier = Modifier.weight(1f).padding(start = 8.dp))
-        Label("${state.diamonds}", 18)
-    }
-    Pill(onReward, Modifier.fillMaxWidth().height(56.dp)) {
-        LineIcon(Ic.Gift, Gold, 26.dp)
-        Label("Tonton iklan dan dapatkan diamond", 13, modifier = Modifier.weight(1f).padding(start = 10.dp))
-        Label("›", 20)
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.weight(1f).height(54.dp).glass(28.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Glyph(0, Gold, 24.dp)
+            Label("Saldo Anda", 11, modifier = Modifier.weight(1f).padding(start = 6.dp))
+            LineIcon(Ic.Diamond, Color(0xFF4FD8FF), 18.dp)
+            Label(" ${state.diamonds}  ›", 15)
+        }
+        Pill(onReward, Modifier.weight(1f).height(54.dp)) {
+            LineIcon(Ic.Gift, Color(0xFFC77DFF), 26.dp)
+            val i = state.rewardInfo
+            Label(if (i.canWatch) "Tonton iklan dan\ndapatkan diamond" else "Batas hari ini\ntercapai", 10,
+                modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Label("›", 18)
+        }
     }
 }
 
@@ -86,10 +91,10 @@ fun HomeHeader(state: AppState, onReward: () -> Unit) {
 private fun MediaArt() {
     val f by rememberInfiniteTransition(label = "f").animateFloat(-5f, 5f,
         infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "f")
-    Canvas(Modifier.fillMaxWidth().height(150.dp)) {
+    Canvas(Modifier.fillMaxWidth().height(150.dp).graphicsLayer { translationY = f * density }) {
         val u = size.height / 150f
         val mid = center
-        fun at(x: Float, y: Float) = Offset(mid.x + x * u, mid.y + (y + f) * u)
+        fun at(x: Float, y: Float) = Offset(mid.x + x * u, mid.y + y * u)
         fun shape(color: Color, vararg xy: Float) {
             val path = Path(); val p = xy.toList().chunked(2).map { at(it[0], it[1]) }; path.moveTo(p[0].x, p[0].y); p.drop(1).forEach { path.lineTo(it.x, it.y) }
             path.close(); drawPath(path, color)

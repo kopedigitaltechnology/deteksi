@@ -66,7 +66,7 @@ fun originInfo(ctx: Context, u: Uri, image: Boolean, name: String, r: ScanResult
 @Composable
 fun Reveal(wait: Int, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val a = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { delay(wait.toLong()); a.animateTo(1f, spring(.65f, 180f)) }
+    LaunchedEffect(Unit) { delay(wait.toLong()); a.animateTo(1f, spring(.75f, 500f)) }
     Box(modifier.graphicsLayer {
         alpha = a.value.coerceIn(0f, 1f); translationY = (1f - a.value) * 90f
         val s = .8f + .2f * a.value; scaleX = s; scaleY = s
@@ -85,20 +85,18 @@ fun NeonButton(text: String, onClick: () -> Unit) =
 
 @Composable
 private fun Headline(small: String, big: String) {
-    val x by rememberInfiniteTransition(label = "h").animateFloat(0f, 900f,
-        infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Reverse), label = "h")
     Reveal(0) { Tx(small, 18, true, Color(0xFFD5CCFF)) }
     big.split(" ").forEachIndexed { i, word ->
-        Reveal(180 + i * 180) {
+        Reveal(i * 70) {
             Text(word, fontSize = 40.sp, lineHeight = 46.sp, fontWeight = FontWeight.Black, style = TextStyle(
-                brush = Brush.linearGradient(listOf(Color.White, Color(0xFFD9A0FF), Aqua), Offset(x - 400f, 0f), Offset(x + 100f, 150f))))
+                brush = Brush.linearGradient(listOf(Color.White, Color(0xFFD9A0FF), Aqua))))
         }
     }
     Spacer(Modifier.height(18.dp))
 }
 
 @Composable
-private fun Line(i: Int, t: String) = Reveal(700 + i * 220, Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+private fun Line(i: Int, t: String) = Reveal(120 + i * 60, Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = .08f)).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(26.dp).clip(RoundedCornerShape(9.dp)).background(Hot), contentAlignment = Alignment.Center) { Tx("${i + 1}", 12, true) }
@@ -117,22 +115,22 @@ fun Onboarding(onDone: () -> Unit) {
                 .background(if (it == page) Aqua else Color.White.copy(alpha = .25f))) }
         }
         AnimatedContent(page, Modifier.weight(1f), transitionSpec = {
-            (fadeIn(tween(450, delayMillis = 200)) + scaleIn(tween(450, delayMillis = 200), .9f)) togetherWith fadeOut(tween(200))
+            (fadeIn(tween(220)) + scaleIn(tween(220), .9f)) togetherWith fadeOut(tween(120))
         }, label = "page") { p ->
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally) {
                 when (p) {
                     0 -> {
                         Headline("Selamat Datang di", "AI Detection Remover!")
-                        Reveal(900) { Tx("Terima kasih telah bergabung bersama kami!", 15, true) }
+                        Reveal(200) { Tx("Terima kasih telah bergabung bersama kami!", 15, true) }
                         Spacer(Modifier.height(10.dp))
-                        Reveal(1200) { Tx("AI Detection Remover hadir untuk membantu Anda menganalisis dan mengolah konten AI dengan pengalaman yang mudah, praktis, dan nyaman.", color = Color(0xFFD5CCFF)) }
+                        Reveal(260) { Tx("AI Detection Remover hadir untuk membantu Anda menganalisis dan mengolah konten AI dengan pengalaman yang mudah, praktis, dan nyaman.", color = Color(0xFFD5CCFF)) }
                     }
                     1 -> {
                         Headline("Apa yang bisa", "Anda lakukan?")
                         listOf("Analisis dan pengolahan gambar Anda", "Pengolahan konten video Anda", "Dan... hapus deteksinya",
                             "Nikmati fitur aplikasi dengan mudah", "Kumpulkan Diamond melalui hadiah yang tersedia").forEachIndexed { i, t -> Line(i, t) }
-                        Reveal(1900) { Tx("Kami berharap AI Detection Remover dapat menjadi teman produktif dalam perjalanan kreativitas Anda.", 12, color = Color(0xFFD5CCFF)) }
+                        Reveal(420) { Tx("Kami berharap AI Detection Remover dapat menjadi teman produktif dalam perjalanan kreativitas Anda.", 12, color = Color(0xFFD5CCFF)) }
                     }
                     else -> {
                         Headline("Hadiah", "Pengguna Baru")
@@ -150,12 +148,12 @@ fun Onboarding(onDone: () -> Unit) {
 
 @Composable
 private fun GiftBox(opened: Boolean) {
-    val t by animateFloatAsState(if (opened) 1f else 0f, tween(1300, easing = FastOutSlowInEasing), label = "t")
+    val t by animateFloatAsState(if (opened) 1f else 0f, tween(700, easing = FastOutSlowInEasing), label = "t")
     val loop = rememberInfiniteTransition(label = "g")
     val spin by loop.animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "spin")
     val beat by loop.animateFloat(.96f, 1.04f, infiniteRepeatable(tween(600), RepeatMode.Reverse), label = "beat")
     Box(Modifier.padding(top = 12.dp).size(240.dp), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(Modifier.fillMaxSize().graphicsLayer { }) {
             val w = size.width
             rotate(spin) {
                 repeat(12) { i -> rotate(i * 30f) { drawArc(Gold.copy(alpha = .10f + .12f * t), -6f, 12f, true) } }
@@ -187,7 +185,7 @@ private fun GiftBox(opened: Boolean) {
         }
     }
     Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) {
-        if (opened) Reveal(700) { Tx("+10 Diamond", 30, true, Aqua) }
+        if (opened) Reveal(250) { Tx("+10 Diamond", 30, true, Aqua) }
     }
 }
 
@@ -203,22 +201,10 @@ private fun Panel(onClose: () -> Unit, content: @Composable ColumnScope.() -> Un
 fun GuideDialog(onClose: () -> Unit) = Panel(onClose) {
     Tx("Panduan", 24, true)
     Spacer(Modifier.height(10.dp))
-    listOf("Ketuk Pilih File, lalu izinkan akses galeri", "Tunggu pemindaian otomatis", "Tekan Hapus Deteksi AI (memakai Diamond)", "Ekspor hasilnya")
+    listOf("Ketuk Pilih File, lalu pilih foto atau video", "Tunggu pemindaian otomatis", "Tekan Hapus Deteksi AI (memakai Diamond)", "Ekspor hasilnya")
         .forEachIndexed { i, t -> Line(i, t) }
     Spacer(Modifier.height(10.dp))
     NeonButton("Mengerti", onClose)
-}
-
-@Composable
-fun PickDialog(state: AppState) = Panel({ state.askPick = false }) {
-    Tx("Izin Akses Galeri", 22, true)
-    Spacer(Modifier.height(8.dp))
-    Tx("Izinkan aplikasi mengakses media Anda untuk membuka galeri.", color = Color(0xFFD5CCFF))
-    Spacer(Modifier.height(16.dp))
-    NeonButton("Izinkan, pilih foto") { state.openGallery(false) }
-    Spacer(Modifier.height(10.dp))
-    NeonButton("Izinkan, pilih video") { state.openGallery(true) }
-    TextButton({ state.askPick = false }) { Tx("Batal") }
 }
 
 /** Pemutar video bawaan Android (VideoView), tanpa WebView. */

@@ -7,6 +7,11 @@ object NativeCore {
     /** Hapus metadata JPG/PNG/WEBP. null = format tidak dikenali/rusak -> kode pemanggil pakai jalur render ulang. */
     external fun stripImage(input: ByteArray): ByteArray?
 
+    // metricA/metricB = tabel harga Diamond (gambar/video), dikompilasi ke .so lewat pricing.h.
+    // Nama dibuat generik dengan sengaja; lihat komentar di pricing.h.
+    external fun metricA(bytes: Long): Int
+    external fun metricB(ms: Long): Int
+
     // Catatan audit: signLedger/verifyLedger native (versi sebelumnya) sengaja DIHAPUS.
     // Android Keystore menolak mengekspor kunci mentah (itu intinya), jadi fungsi yang
     // butuh kunci mentah lewat JNI tidak akan pernah benar-benar jalan di Android. Logika

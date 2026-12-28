@@ -34,13 +34,16 @@ object MediaOps {
         return try { r.setDataSource(ctx, u); f(r) } finally { r.release() }
     }
 
+    /** Pembacaan ukuran/durasi tetap di Kotlin (butuh ContentResolver/MediaMetadataRetriever),
+     *  tapi tabel harga & keputusan akhirnya di native (lihat pricing.h) — jadi dipanggil ulang
+     *  tepat sebelum potong Diamond, bukan dipercaya dari hasil analisis sebelumnya. */
     fun cost(ctx: Context, u: Uri): Int = runCatching {
         if (type(ctx, u).startsWith("video/")) {
             val ms = retriever(ctx, u) { it.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong() }
-            if (ms <= 10000) 3 else if (ms <= 20000) 5 else if (ms <= 60000) 7 else 20
+            NativeCore.metricB(ms)
         } else {
             val n = ctx.contentResolver.openFileDescriptor(u, "r")!!.use { it.statSize }
-            if (n <= 1048576) 1 else if (n <= 5242880) 2 else 3
+            NativeCore.metricA(n)
         }
     }.getOrDefault(0)
 

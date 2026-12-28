@@ -62,7 +62,6 @@ fun AppRoot(state: AppState) {
             }
         }
         if (showGuide) GuideDialog { showGuide = false }
-        if (state.askPick) PickDialog(state)
         ProcessingOverlay(visible = state.overlayVisible, progress = state.overlayProgress, label = state.overlayLabel)
         ToastHost(state)
         if (state.needDiamond) NeedDiamond(state)
@@ -99,7 +98,7 @@ fun ScanCard(state: AppState) {
             val done = state.scanState == ScanState.ANALYZED || state.scanState == ScanState.RENDERED
             if (done && state.origin.isEmpty()) Text("Tidak ada jejak yang ditemukan pada file ini.", fontSize = 13.sp,
                 modifier = Modifier.padding(vertical = 12.dp))
-            state.origin.entries.forEachIndexed { i, e -> key(state.uri, e.key) { Reveal(i * 120, Modifier.fillMaxWidth()) { Column { MetricRow(e.key, e.value) } } } }
+            state.origin.entries.forEachIndexed { i, e -> key(state.uri, e.key) { Reveal(i * 40, Modifier.fillMaxWidth()) { Column { MetricRow(e.key, e.value) } } } }
             Spacer(Modifier.height(12.dp))
             ActionButtons(state)
         }

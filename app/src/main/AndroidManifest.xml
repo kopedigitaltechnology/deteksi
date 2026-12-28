@@ -2,10 +2,6 @@
   <!-- Hanya untuk SDK iklan reward (nonton 60 detik -> online) dan cek versi di Pengaturan. -->
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-  <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>
-  <uses-permission android:name="android.permission.READ_MEDIA_VIDEO"/>
-  <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
-  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
   <application android:label="AI Detection Remover" android:icon="@mipmap/ic_launcher" android:largeHeap="true" android:allowBackup="false"
       android:usesCleartextTraffic="false" android:theme="@style/Theme.App">
     <!-- Wajib oleh Google Mobile Ads SDK; ini bukan kunci rahasia, aman ada di Manifest. -->
