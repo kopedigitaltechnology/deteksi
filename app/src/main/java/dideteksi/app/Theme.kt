@@ -11,9 +11,9 @@ import androidx.compose.ui.graphics.Color
 val Indigo = Color(0xFF6A5CFF)
 val Cyan = Color(0xFF12B8D6)
 
-private val BgDark = Color(0xFF0B1020)
-private val SurfaceDark = Color(0xFF151C30)
-private val LineDark = Color(0xFF27314D)
+private val BgDark = Color(0xFF07051F)
+private val SurfaceDark = Color(0xFF140F3A)
+private val LineDark = Color(0xFF2E2670)
 private val TextDark = Color(0xFFEEF2FF)
 private val MutedDark = Color(0xFF98A4C2)
 

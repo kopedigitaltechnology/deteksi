@@ -20,6 +20,11 @@ enum class ScanState { WAITING, SELECTED, ANALYZING, ANALYZED, RENDERING, RENDER
 class AppState(private val activity: MainActivity) {
     val ledger = DiamondLedger(activity)
 
+    var onboarding by mutableStateOf(false); private set
+    var needDiamond by mutableStateOf(false)
+    var origin by mutableStateOf<Map<String, String>>(emptyMap()); private set
+    fun finishOnboarding() { activity.getSharedPreferences("onboard", 0).edit().putBoolean("need", false).apply(); onboarding = false }
+
     var lang by mutableStateOf(Lang.ID)
     var dark by mutableStateOf(true)
 
@@ -55,6 +60,9 @@ class AppState(private val activity: MainActivity) {
         // Migrasi satu kali dari SharedPreferences lama (sebelum ada DiamondLedger), supaya
         // pengguna lama (versi WebView) tidak kehilangan saldo Diamond.
         val legacy = activity.getSharedPreferences("credit", 0)
+        val p = activity.getSharedPreferences("onboard", 0)
+        if (!File(activity.filesDir, "diamond_ledger.bin").exists() && !legacy.contains("diamonds")) p.edit().putBoolean("need", true).apply()
+        onboarding = p.getBoolean("need", false)
         ledger.migrateFromLegacyIfEmpty(legacy.getInt("diamonds", 10).toLong())
         refreshBalance()
         versionText = "Versi ${BuildConfig.VERSION_NAME}"
@@ -91,7 +99,7 @@ class AppState(private val activity: MainActivity) {
         fileName = queryName(u) ?: "media"
         fileSize = runCatching { activity.contentResolver.openFileDescriptor(u, "r")!!.use { it.statSize } }.getOrDefault(0L)
         outFile = null; sha = null; errorMsg = null; previewBitmap = null
-        info = emptyMap(); meta = emptyMap(); marks = emptyList()
+        info = emptyMap(); meta = emptyMap(); marks = emptyList(); origin = emptyMap()
         scanState = ScanState.SELECTED
         analyze()
     }
@@ -108,8 +116,9 @@ class AppState(private val activity: MainActivity) {
                 if (!image) activity.runOnUiThread { previewBitmap = MediaOps.videoThumbnail(activity, u) }
                 val r = MediaOps.scan(activity, u, image) { p -> bump(p) }
                 val c = MediaOps.cost(activity, u)
+                val o = originInfo(activity, u, image, fileName, r)
                 activity.runOnUiThread {
-                    info = r.info; meta = r.meta; marks = r.marks; cost = c
+                    info = r.info; meta = r.meta; marks = r.marks; cost = c; origin = o
                     scanState = ScanState.ANALYZED
                 }
                 ok = true
@@ -122,7 +131,7 @@ class AppState(private val activity: MainActivity) {
 
     fun removeAiDetection() {
         val u = uri ?: return
-        if (diamonds < cost) { showToast(Str.insufficient.of(lang)); return }
+        if (diamonds < cost) { needDiamond = true; return }
         scanState = ScanState.RENDERING
         begin(Str.rendering.of(lang))
         thread {
@@ -138,9 +147,10 @@ class AppState(private val activity: MainActivity) {
                 check(ledger.spend(cost.toLong())) { "Diamond tidak cukup" }
                 val r = MediaOps.scan(activity, Uri.fromFile(n), image, base = 70) { p -> bump(p) }
                 val digest = MediaOps.sha256(n)
+                val o = originInfo(activity, Uri.fromFile(n), image, "bersih", r)
                 activity.runOnUiThread {
                     outFile = n; outMime = om
-                    info = r.info; meta = r.meta - "Tanggal"; marks = r.marks; sha = digest
+                    info = r.info; meta = r.meta - "Tanggal"; marks = r.marks; sha = digest; origin = o
                     scanState = ScanState.RENDERED
                     refreshBalance()
                 }

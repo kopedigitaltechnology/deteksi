@@ -34,10 +34,12 @@ class RewardAdManager(private val activity: Activity, private val ledger: Diamon
 
     private var rewardedAd: RewardedAd? = null
     private var isLoading = false
+    private var waiting: ((Boolean) -> Unit)? = null
+    private var lastCode = 0
     private var consentInfo: ConsentInformation? = null
 
     private val adUnitId: String
-        get() = if (BuildConfig.DEBUG) TEST_AD_UNIT_ID else PROD_AD_UNIT_ID
+        get() = if (BuildConfig.TEST_ADS) TEST_AD_UNIT_ID else PROD_AD_UNIT_ID
 
     /** Panggil sekali di onCreate Activity. Mengurus consent (UMP) dulu, baru inisialisasi SDK iklan. */
     fun init(onReady: () -> Unit) {
@@ -82,10 +84,13 @@ class RewardAdManager(private val activity: Activity, private val ledger: Diamon
             override fun onAdLoaded(ad: RewardedAd) {
                 isLoading = false
                 rewardedAd = ad
+                waiting?.also { waiting = null }?.invoke(true)
             }
             override fun onAdFailedToLoad(error: com.google.android.gms.ads.LoadAdError) {
                 isLoading = false
                 rewardedAd = null
+                lastCode = error.code
+                waiting?.also { waiting = null }?.invoke(false)
                 Log.w(TAG, "Gagal memuat rewarded ad: ${error.message}")
             }
         })
@@ -99,7 +104,8 @@ class RewardAdManager(private val activity: Activity, private val ledger: Diamon
     fun showAd(onResult: (ok: Boolean, diamonds: Long, message: String) -> Unit) {
         val ad = rewardedAd
         if (ad == null) {
-            onResult(false, ledger.diamonds(), "Iklan belum siap, coba lagi sebentar.")
+            if (!ledger.rewardInfo().canWatch) { onResult(false, ledger.diamonds(), LIMIT_MSG); return }
+            waiting = { ok -> if (ok) showAd(onResult) else onResult(false, ledger.diamonds(), "Gagal memuat iklan (kode $lastCode). Periksa internet.") }
             preload()
             return
         }
@@ -108,7 +114,7 @@ class RewardAdManager(private val activity: Activity, private val ledger: Diamon
             val reason = when {
                 !info.integrityOk -> "Data Diamond tidak valid, tidak bisa menambah reward."
                 info.cooldownMsRemaining > 0 -> "Masih cooldown."
-                else -> "Batas harian tercapai."
+                else -> LIMIT_MSG
             }
             onResult(false, info.diamonds, reason)
             return

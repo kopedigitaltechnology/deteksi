@@ -80,6 +80,8 @@ object MediaOps {
             "AI: label AIGC Tiongkok (TC260)" to "tc260.org.cn/ns/AIGC",
             "AI: label AIGC (ContentProducer)" to "ContentProducer",
             "AI: parameter generator" to "Sampler: ")
+        val apps = listOf("Canva", "CapCut", "capcut", "Adobe Photoshop", "Lightroom", "Adobe Premiere", "PicsArt", "Picsart",
+            "Snapseed", "InShot", "KineMaster", "Alight Motion", "GIMP", "Filmora", "Meitu", "Lavf").associate { "APP: $it" to it }
         val found = LinkedHashSet<String>()
         open(ctx, u).use { s ->
             val buf = ByteArray(1 shl 20)
@@ -92,11 +94,11 @@ object MediaOps {
                 done += n
                 if (total > 0) onProgress((base + done * (99 - base) / total).toInt().coerceAtMost(99))
                 val text = tail + String(buf, 0, n, Charsets.ISO_8859_1)
-                marks.forEach { (name, key) -> if (text.contains(key)) found.add(name) }
+                (marks + apps).forEach { (name, key) -> if (text.contains(key)) found.add(name) }
                 tail = text.takeLast(64)
             }
         }
-        marks.forEach { (name, key) -> if (extra.contains(key)) found.add(name) }
+        (marks + apps).forEach { (name, key) -> if (extra.contains(key)) found.add(name) }
         return ScanResult(info, meta, found.toList())
     }
 

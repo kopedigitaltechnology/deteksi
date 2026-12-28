@@ -18,6 +18,7 @@ android {
     externalNativeBuild { cmake { cppFlags '-std=c++17' } }
     // SHA-256 sertifikat penandatanganan rilis resmi (lihat kunci-rahasia-github.txt).
     // Dipakai Security.kt untuk menolak build yang ditandatangani ulang oleh pihak lain (anti re-pack).
+    buildConfigField "boolean", "TEST_ADS", "true" // ubah ke false sebelum rilis
     buildConfigField "String", "EXPECTED_SIG_SHA256", "\"41b64774e50aebf206465efb96ece9fdd4de5da26fcc3f1cdf3130d0516ce788\""
   }
   compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }

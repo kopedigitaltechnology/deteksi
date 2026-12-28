@@ -5,7 +5,6 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import kotlin.concurrent.thread
@@ -15,7 +14,7 @@ class MainActivity : ComponentActivity() {
         private set
     private var rewardAds: RewardAdManager? = null
 
-    private val picker = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    private val picker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) state.selectMedia(uri)
     }
 
@@ -42,7 +41,7 @@ class MainActivity : ComponentActivity() {
     }
 
     fun pickMedia() = runCatching {
-        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo))
+        picker.launch(arrayOf("image/*", "video/*"))
     }
 
     fun saveAs(name: String, mime: String) = saver.launch(

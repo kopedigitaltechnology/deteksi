@@ -30,6 +30,7 @@ fun AppRoot(state: AppState) {
     var showSettings by remember { mutableStateOf(false) }
     var showReward by remember { mutableStateOf(false) }
     var showPrivacy by remember { mutableStateOf(false) }
+    var showGuide by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
 
     // Kalau pengguna pindah ke tema Terang lewat Pengaturan, ikon status/navigation bar
@@ -39,75 +40,38 @@ fun AppRoot(state: AppState) {
         val window = (view.context as? android.app.Activity)?.window
         if (window != null) {
             val controller = WindowCompat.getInsetsController(window, view)
-            controller.isAppearanceLightStatusBars = !state.dark
-            controller.isAppearanceLightNavigationBars = !state.dark
+            controller.isAppearanceLightStatusBars = false
+            controller.isAppearanceLightNavigationBars = false
         }
     }
 
     Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.background,
-            bottomBar = {
-                BottomNav(
-                    lang = state.lang,
-                    onHome = { showSettings = false; showReward = false },
-                    onGift = { showReward = true },
-                    onSettings = { showSettings = true }
-                )
-            }
-        ) { padding ->
-            Column(
-                Modifier
-                    .padding(padding)
-                    .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .padding(horizontal = 16.dp)
-            ) {
-                TopBar(state)
-                Spacer(Modifier.height(4.dp))
-                MediaCard(state)
-                Spacer(Modifier.height(14.dp))
-                ScanCard(state)
-                Spacer(Modifier.height(24.dp))
+        Waves()
+        AppTheme(dark = true) {
+            Scaffold(containerColor = Color.Transparent, contentColor = Color.White,
+                bottomBar = { BottomNav(state.lang, { showSettings = false; showReward = false }, { showSettings = true }) }
+            ) { padding ->
+                Column(Modifier.padding(padding).fillMaxSize().verticalScroll(scroll).padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    HomeHeader(state) { showReward = true }
+                    if (state.uri == null) InputCard(state) { showGuide = true } else { MediaCard(state); ScanCard(state) }
+                    Features()
+                    if (state.uri == null) InfoCard { showPrivacy = true }
+                    Spacer(Modifier.height(8.dp))
+                }
             }
         }
+        if (showGuide) AlertDialog(onDismissRequest = { showGuide = false },
+            confirmButton = { TextButton({ showGuide = false }) { Text("Mengerti") } },
+            title = { Text("Panduan") },
+            text = { Text("1. Ketuk Pilih File.\n2. Tunggu analisis otomatis.\n3. Tekan Hapus Deteksi AI (memakai Diamond).\n4. Ekspor hasilnya.") })
         ProcessingOverlay(visible = state.overlayVisible, progress = state.overlayProgress, label = state.overlayLabel)
         ToastHost(state)
+        if (state.needDiamond) NeedDiamond(state)
         if (showSettings) SettingsSheet(state, onDismiss = { showSettings = false }, onOpenPrivacy = { showSettings = false; showPrivacy = true })
         if (showReward) RewardSheet(state, onDismiss = { showReward = false })
         if (showPrivacy) PrivacySheet(state, onDismiss = { showPrivacy = false })
-    }
-}
-
-@Composable
-fun TopBar(state: AppState) {
-    Row(
-        Modifier.fillMaxWidth().padding(vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Image(
-                // Sengaja BUKAN R.mipmap.ic_launcher: itu "adaptive icon" (XML, bukan gambar
-                // polos), dan painterResource() Compose tidak mendukungnya — persis ini yang
-                // menyebabkan "IllegalArgumentException: Only VectorDrawables and rasterized
-                // asset types are supported" saat aplikasi baru mulai menggambar. ic_fg adalah
-                // PNG polos (lapisan depan ikon yang sama), aman dipakai di sini.
-                painter = painterResource(R.drawable.ic_fg), contentDescription = null,
-                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp))
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(Str.appName.of(state.lang), fontWeight = FontWeight.Black, fontSize = 12.sp)
-        }
-        Row(
-            Modifier.clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.surface)
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            LineIcon(Ic.Diamond, color = Color(0xFF4FD8FF), size = 15.dp)
-            Spacer(Modifier.width(6.dp))
-            Text("${state.diamonds}", fontWeight = FontWeight.Bold, fontSize = 12.sp)
-        }
+        if (state.onboarding) Onboarding { state.finishOnboarding() }
     }
 }
 
@@ -201,8 +165,9 @@ fun ScanCard(state: AppState) {
             if (state.uri != null) {
                 Spacer(Modifier.height(4.dp))
                 MetricRow(Str.formatLabel.of(state.lang), formatInfoLine(state))
+                state.origin.forEach { (k, v) -> MetricRow(k, v) }
                 MetricRow(Str.metaLabel.of(state.lang), if (state.meta.isEmpty()) Str.none.of(state.lang) else state.meta.keys.joinToString(", "))
-                MetricRow(Str.aiLabel.of(state.lang), if (state.marks.isEmpty()) Str.none.of(state.lang) else state.marks.joinToString(", "), last = state.sha == null)
+                MetricRow(Str.aiLabel.of(state.lang), state.marks.filterNot { it.startsWith("APP: ") }.joinToString(", ").ifEmpty { Str.none.of(state.lang) }, last = state.sha == null)
                 if (state.sha != null) MetricRow(Str.hashLabel.of(state.lang), state.sha ?: "", last = true)
                 Spacer(Modifier.height(16.dp))
                 ActionButtons(state)
@@ -268,21 +233,6 @@ fun PrimaryButton(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-fun BottomNav(lang: Lang, onHome: () -> Unit, onGift: () -> Unit, onSettings: () -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-        NavigationBarItem(selected = false, onClick = onHome,
-            icon = { LineIcon(Ic.Home, color = mutedColor(), size = 20.dp) },
-            label = { Text(Str.navHome.of(lang), fontSize = 11.sp) })
-        NavigationBarItem(selected = false, onClick = onGift,
-            icon = { LineIcon(Ic.Gift, color = mutedColor(), size = 20.dp) },
-            label = { Text(Str.navGift.of(lang), fontSize = 11.sp) })
-        NavigationBarItem(selected = false, onClick = onSettings,
-            icon = { LineIcon(Ic.Gear, color = mutedColor(), size = 20.dp) },
-            label = { Text(Str.navSettings.of(lang), fontSize = 11.sp) })
-    }
-}
-
-@Composable
 fun ToastHost(state: AppState) {
     val msg = state.toast
     LaunchedEffect(msg) {
@@ -292,12 +242,10 @@ fun ToastHost(state: AppState) {
         }
     }
     if (msg != null) {
-        Box(Modifier.fillMaxSize().padding(bottom = 90.dp, start = 16.dp, end = 16.dp), contentAlignment = Alignment.BottomCenter) {
-            Surface(shape = RoundedCornerShape(16.dp), color = Color(0xFF6A5CFF)) {
-                Text(
-                    msg, color = Color.White, modifier = Modifier.padding(14.dp), fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                )
+        androidx.compose.ui.window.Popup(popupPositionProvider = TopCenterPos) {
+            Surface(Modifier.padding(horizontal = 16.dp), shape = RoundedCornerShape(16.dp), color = Color(0xFF6A5CFF)) {
+                Text(msg, color = Color.White, modifier = Modifier.padding(14.dp), fontWeight = FontWeight.Bold, fontSize = 13.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }
     }

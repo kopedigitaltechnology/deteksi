@@ -144,6 +144,8 @@ fun RewardSheet(state: AppState, onDismiss: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             SheetHeader(Str.rewardTitle.of(state.lang), onDismiss)
+            ToastHost(state)
+            if (!state.rewardInfo.canWatch) Text(LIMIT_MSG, color = Cyan, textAlign = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
             Box(
                 Modifier.size(64.dp).clip(CircleShape).background(Indigo.copy(alpha = .18f)),
