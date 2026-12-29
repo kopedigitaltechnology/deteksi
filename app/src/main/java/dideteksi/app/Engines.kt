@@ -18,6 +18,12 @@ package dideteksi.app
  * aku nama field/perusahaan aslinya kalau ada, baru aku isi.
  */
 object Engines {
+    const val HASH = "Hash-Based Media Verification"
+    const val PHASH = "Perceptual Hashing / Digital Fingerprinting"
+    const val ELA = "Compression Artifact Analysis"
+
+    /** Mesin yang selalu dihitung dari isi file (bukan metadata) -- tidak pernah "hilang" meski metadata dihapus. */
+    val ALWAYS_ON = setOf(HASH, PHASH, ELA)
     const val CAT_SYNTHID = "SynthID"
     const val CAT_PROVENANCE = "Provenance Detection"
     const val CAT_IMAGE = "Image Recognition"
@@ -89,18 +95,116 @@ object Engines {
     /** label hasil pindai (persis seperti di ScanResult.marks, tanpa "APP: ") -> nama mesin. */
     val categoryOf: Map<String, String> = rawCategory.mapKeys { "AI: ${it.key}" } + extraCategory
 
+    /** Pemeriksaan forensik yang bisa dijalankan langsung di HP, dari data yang benar-benar ada di file. */
+    fun forensics(ctx: android.content.Context, u: android.net.Uri, image: Boolean, r: ScanResult): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        val issues = mutableListOf<String>()
+        val taken = r.meta["DateTimeOriginal"]
+        val changed = r.meta["DateTime"]
+        if (taken != null && changed != null && taken.take(16) != changed.take(16)) issues += "diubah setelah diambil ($changed)"
+        val tomorrow = java.text.SimpleDateFormat("yyyy:MM:dd HH:mm:ss", java.util.Locale.US)
+            .format(java.util.Date(System.currentTimeMillis() + 86_400_000))
+        if (taken != null && taken > tomorrow) issues += "tanggal pengambilan ada di masa depan"
+        if (r.meta["Make"] != null && r.marks.any { it.startsWith("AI: ") }) issues += "tercatat dari kamera tetapi ada label AI"
+        if (image) runCatching {
+            val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it, null, o) }
+            val w = r.meta["PixelXDimension"]?.toIntOrNull() ?: 0
+            val h = r.meta["PixelYDimension"]?.toIntOrNull() ?: 0
+            if (w > 0 && h > 0 && setOf(w, h) != setOf(o.outWidth, o.outHeight)) issues += "ukuran di metadata berbeda dari ukuran gambar"
+        }
+        if (issues.isNotEmpty()) out["Metadata Consistency Checking"] = issues.joinToString("; ")
+        if (image) runCatching {
+            val xmp = ctx.contentResolver.openInputStream(u)!!.use {
+                androidx.exifinterface.media.ExifInterface(it).getAttribute(androidx.exifinterface.media.ExifInterface.TAG_XMP)
+            }.orEmpty()
+            val agents = Regex("softwareAgent(?:=\"|>)([^\"<]+)").findAll(xmp).map { it.groupValues[1] }.distinct().toList()
+            if (agents.isNotEmpty()) out["Content History Analysis"] = agents.joinToString(" -> ")
+        }
+        runCatching {
+            val md = java.security.MessageDigest.getInstance("SHA-256")
+            ctx.contentResolver.openInputStream(u)!!.use { s ->
+                val b = ByteArray(1 shl 16)
+                while (true) { val n = s.read(b); if (n < 0) break; md.update(b, 0, n) }
+            }
+            out[HASH] = md.digest().joinToString("") { "%02x".format(it) }
+        }
+        // Sidik jari isi gambar (dHash 64-bit): dihitung dari PIKSEL, bukan metadata, jadi nilainya
+        // TIDAK berubah walau metadata dihapus -- itu disengaja, bukan bug (lihat report() di bawah).
+        val bmp: android.graphics.Bitmap? = if (image) runCatching {
+            ctx.contentResolver.openInputStream(u)!!.use { android.graphics.BitmapFactory.decodeStream(it) }
+        }.getOrNull() else runCatching {
+            val mr = android.media.MediaMetadataRetriever()
+            try { mr.setDataSource(ctx, u); mr.getFrameAtTime(0) } finally { mr.release() }
+        }.getOrNull()
+        bmp?.let { out[PHASH] = dHash(it) + if (!image) " (frame pertama)" else "" }
+        // Error Level Analysis sederhana: tekan ulang sebagai JPEG kualitas tetap lalu bandingkan
+        // selisihnya. Selisih tinggi di SEBAGIAN area (bukan rata) kerap menandakan bagian itu
+        // ditempel/diedit belakangan -- teknik forensik klasik, bukan AI, dan bukan bukti pasti.
+        if (image) bmp?.let { out[ELA] = errorLevel(it) }
+        return out
+    }
+
+    private fun dHash(src: android.graphics.Bitmap): String {
+        val g = android.graphics.Bitmap.createScaledBitmap(src, 9, 8, true)
+        val bits = StringBuilder()
+        for (y in 0 until 8) for (x in 0 until 8) {
+            val l = android.graphics.Color.luminance(g.getPixel(x, y))
+            val r = android.graphics.Color.luminance(g.getPixel(x + 1, y))
+            bits.append(if (l > r) '1' else '0')
+        }
+        return (0 until 16).joinToString("") { i -> bits.substring(i * 4, i * 4 + 4).toInt(2).toString(16) }
+    }
+
+    private fun errorLevel(src: android.graphics.Bitmap): String {
+        val out = java.io.ByteArrayOutputStream()
+        src.compress(android.graphics.Bitmap.CompressFormat.JPEG, 90, out)
+        val re = android.graphics.BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size())
+        val w = minOf(src.width, re.width); val h = minOf(src.height, re.height)
+        if (w < 16 || h < 16) return "Gambar terlalu kecil untuk dianalisis"
+        val gx = 12; val gy = 12
+        val cellDiffs = DoubleArray(gx * gy)
+        for (cy in 0 until gy) for (cx in 0 until gx) {
+            var sum = 0L; var n = 0
+            val x0 = cx * w / gx; val x1 = (cx + 1) * w / gx
+            val y0 = cy * h / gy; val y1 = (cy + 1) * h / gy
+            var y = y0
+            while (y < y1) {
+                var x = x0
+                while (x < x1) {
+                    val a = src.getPixel(x, y); val b = re.getPixel(x, y)
+                    sum += kotlin.math.abs(android.graphics.Color.red(a) - android.graphics.Color.red(b)) +
+                        kotlin.math.abs(android.graphics.Color.green(a) - android.graphics.Color.green(b)) +
+                        kotlin.math.abs(android.graphics.Color.blue(a) - android.graphics.Color.blue(b))
+                    n += 3; x += 4
+                }
+                y += 4
+            }
+            cellDiffs[cy * gx + cx] = if (n > 0) sum.toDouble() / n else 0.0
+        }
+        val mean = cellDiffs.average()
+        val sd = kotlin.math.sqrt(cellDiffs.sumOf { (it - mean) * (it - mean) } / cellDiffs.size)
+        val hot = cellDiffs.count { sd > 0.5 && it > mean + 2 * sd }
+        return when {
+            sd < 0.4 -> "Selisih kompresi merata (tidak ada area mencolok)"
+            hot in 1..(gx * gy / 3) -> "Ada $hot area dengan selisih kompresi mencolok dibanding sekitarnya (indikasi, bukan kepastian)"
+            else -> "Selisih kompresi bervariasi tapi menyebar luas (kurang meyakinkan sebagai indikasi edit lokal)"
+        }
+    }
+
     fun of(label: String): String = categoryOf[label] ?: CAT_GENERAL
 
     /** Bandingkan temuan sebelum dan sesudah dihapus: apa yang hilang, apa yang masih ada. */
     fun report(before: Map<String, String>, after: Map<String, String>): Map<String, String> {
         val out = linkedMapOf<String, String>()
-        before.keys.filter { it != "Jenis media" }.forEach { k ->
+        before.keys.filter { it != "Jenis media" && it !in ALWAYS_ON }.forEach { k ->
             out[k] = after[k]?.let { "Masih ada: $it" } ?: "Jejak metadata dihapus"
         }
-        after.forEach { (k, v) -> if (k != "Jenis media" && k !in out) out[k] = "Masih ada: $v" }
+        after.forEach { (k, v) -> if (k != "Jenis media" && k !in ALWAYS_ON && k !in out) out[k] = "Masih ada: $v" }
         if (CAT_SYNTHID in before) out[CAT_SYNTHID] =
             if (CAT_SYNTHID in after) "Dipertahankan" else "Watermark tidak disentuh (tulisan di metadata video ikut terhapus)"
         if (out.isNotEmpty()) out["Catatan"] = "Yang dihapus hanya metadata. Watermark SynthID, kalau ada, tetap dipertahankan."
+        ALWAYS_ON.forEach { k -> after[k]?.let { out[k] = it } }
         return out
     }
 }

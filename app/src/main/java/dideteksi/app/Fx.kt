@@ -60,6 +60,7 @@ fun originInfo(ctx: Context, u: Uri, image: Boolean, name: String, r: ScanResult
     if (apps.isNotBlank()) out["Aplikasi"] = apps
     val byEngine = r.marks.filterNot { it.startsWith("APP: ") }.groupBy { Engines.of(it) }
     Engines.order.forEach { cat -> byEngine[cat]?.let { out[cat] = it.joinToString(", ") } }
+    out.putAll(Engines.forensics(ctx, u, image, r))
     return out
 }
 

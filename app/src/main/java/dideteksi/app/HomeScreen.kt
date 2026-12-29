@@ -96,7 +96,7 @@ fun ScanCard(state: AppState) {
         Column(Modifier.padding(18.dp)) {
             StatusRow(state)
             val done = state.scanState == ScanState.ANALYZED || state.scanState == ScanState.RENDERED
-            if (done && state.origin.isEmpty()) Text("Tidak ada jejak yang ditemukan pada file ini.", fontSize = 13.sp,
+            if (done && state.origin.keys.all { it in Engines.ALWAYS_ON }) Text("Tidak ada jejak yang ditemukan pada file ini.", fontSize = 13.sp,
                 modifier = Modifier.padding(vertical = 12.dp))
             state.origin.entries.forEachIndexed { i, e -> key(state.uri, e.key) { Reveal(i * 40, Modifier.fillMaxWidth()) { Column { MetricRow(e.key, e.value) } } } }
             Spacer(Modifier.height(12.dp))
