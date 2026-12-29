@@ -150,12 +150,19 @@ class AppState(private val activity: MainActivity) {
                 val om = MediaOps.mimeFor(ext, image)
                 // Potongan sesungguhnya (atomik, tervalidasi ulang) baru di sini, setelah render berhasil.
                 check(ledger.spend(real.toLong())) { "Diamond tidak cukup" }
+                // Keterangan SynthID dipertahankan: ditulis ulang ke gambar hasil sebelum dipindai lagi.
+                if (image && marks.any { "SynthID" in it }) runCatching {
+                    androidx.exifinterface.media.ExifInterface(n).apply {
+                        setAttribute(androidx.exifinterface.media.ExifInterface.TAG_USER_COMMENT, "SynthID")
+                        saveAttributes()
+                    }
+                }
                 val r = MediaOps.scan(activity, Uri.fromFile(n), image, base = 70) { p -> bump(p) }
                 val digest = MediaOps.sha256(n)
                 val o = originInfo(activity, Uri.fromFile(n), image, "bersih", r)
                 activity.runOnUiThread {
                     outFile = n; outMime = om
-                    info = r.info; meta = r.meta - "Tanggal"; marks = r.marks; sha = digest; origin = o
+                    info = r.info; meta = r.meta - "Tanggal"; marks = r.marks; sha = digest; origin = Engines.report(origin, o)
                     scanState = ScanState.RENDERED
                     refreshBalance()
                 }

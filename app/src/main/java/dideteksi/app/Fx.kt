@@ -58,8 +58,8 @@ fun originInfo(ctx: Context, u: Uri, image: Boolean, name: String, r: ScanResult
     val apps = r.marks.filter { it.startsWith("APP: ") }.map { it.removePrefix("APP: ") }.distinctBy { it.lowercase() }
         .joinToString(", ").ifEmpty { r.meta["Software"].orEmpty() }
     if (apps.isNotBlank()) out["Aplikasi"] = apps
-    val ai = r.marks.filterNot { it.startsWith("APP: ") }.joinToString(", ")
-    if (ai.isNotBlank()) out["Jejak AI"] = ai
+    val byEngine = r.marks.filterNot { it.startsWith("APP: ") }.groupBy { Engines.of(it) }
+    Engines.order.forEach { cat -> byEngine[cat]?.let { out[cat] = it.joinToString(", ") } }
     return out
 }
 

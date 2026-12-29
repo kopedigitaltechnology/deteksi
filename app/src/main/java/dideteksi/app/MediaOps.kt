@@ -76,13 +76,7 @@ object MediaOps {
         }
         val names = ctx.assets.open("ai_signatures.txt").bufferedReader().use { it.readLines() }
             .map { it.trim() }.filter { it.isNotEmpty() }.associate { "AI: $it" to it }
-        val marks = names + mapOf(
-            "Content Credentials (C2PA)" to "c2pa.", "XMP" to "<x:xmpmeta", "IPTC" to "Photoshop 3.0",
-            "AI: IPTC trainedAlgorithmicMedia" to "trainedAlgorithmicMedia",
-            "AI: IPTC composite AI" to "compositeWithTrainedAlgorithmicMedia",
-            "AI: label AIGC Tiongkok (TC260)" to "tc260.org.cn/ns/AIGC",
-            "AI: label AIGC (ContentProducer)" to "ContentProducer",
-            "AI: parameter generator" to "Sampler: ")
+        val marks = names + Engines.extra
         val apps = listOf("Canva", "CapCut", "capcut", "Adobe Photoshop", "Lightroom", "Adobe Premiere", "PicsArt", "Picsart",
             "Snapseed", "InShot", "KineMaster", "Alight Motion", "GIMP", "Filmora", "Meitu", "Lavf").associate { "APP: $it" to it }
         val found = LinkedHashSet<String>()
