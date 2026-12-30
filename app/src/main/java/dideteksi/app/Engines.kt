@@ -22,10 +22,12 @@ object Engines {
     const val PHASH = "Perceptual Hashing / Digital Fingerprinting"
     const val ELA = "Compression Artifact Analysis"
     const val PHASH_DCT = "pHash (DCT, gaya JImageHash)"
+    const val VIDEO_CONTENT = "Video Content Analysis"
+    const val TEMPORAL = "Temporal Analysis"
     const val MOTION = "Motion Photo / Live Photo"
 
     /** Mesin yang selalu dihitung dari isi file (bukan metadata) -- tidak pernah "hilang" meski metadata dihapus. */
-    val ALWAYS_ON = setOf(HASH, PHASH, ELA, MOTION, PHASH_DCT)
+    val ALWAYS_ON = setOf(HASH, PHASH, ELA, MOTION, PHASH_DCT, VIDEO_CONTENT, TEMPORAL)
     const val CAT_SYNTHID = "SynthID"
     const val CAT_PROVENANCE = "Provenance Detection"
     const val CAT_IMAGE = "Image Recognition"
@@ -100,6 +102,7 @@ object Engines {
     /** Pemeriksaan forensik yang bisa dijalankan langsung di HP, dari data yang benar-benar ada di file. */
     fun forensics(ctx: android.content.Context, u: android.net.Uri, image: Boolean, r: ScanResult): Map<String, String> {
         val out = linkedMapOf<String, String>()
+        if (!image) out.putAll(videoForensics(ctx, u))
         val issues = mutableListOf<String>()
         val taken = r.meta["DateTimeOriginal"]
         val changed = r.meta["DateTime"]
@@ -157,6 +160,65 @@ object Engines {
         // selisihnya. Selisih tinggi di SEBAGIAN area (bukan rata) kerap menandakan bagian itu
         // ditempel/diedit belakangan -- teknik forensik klasik, bukan AI, dan bukan bukti pasti.
         if (image) bmp?.let { out[ELA] = errorLevel(it) }
+        return out
+    }
+
+    /**
+     * Fakta teknis video langsung dari kontainernya (codec, resolusi, jumlah jalur) lewat
+     * MediaExtractor, TANPA decode gambar dan TANPA model AI -- bukan klasifikasi "asli/AI",
+     * cuma data mentah yang memang ada di file. "Frame Classification" (mengklasifikasi tiap
+     * frame asli/AI) TIDAK ada di sini -- itu butuh model terlatih yang tidak saya punya.
+     */
+    private fun videoForensics(ctx: android.content.Context, u: android.net.Uri): Map<String, String> {
+        val out = linkedMapOf<String, String>()
+        runCatching {
+            val ex = android.media.MediaExtractor()
+            ex.setDataSource(ctx, u, null)
+            var videoTrack = -1
+            var fmt: android.media.MediaFormat? = null
+            var nVideo = 0; var nAudio = 0
+            for (i in 0 until ex.trackCount) {
+                val f = ex.getTrackFormat(i)
+                val mime = f.getString(android.media.MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("video/")) { nVideo++; if (videoTrack < 0) { videoTrack = i; fmt = f } }
+                if (mime.startsWith("audio/")) nAudio++
+            }
+            val f = fmt ?: run { ex.release(); return out }
+            val codec = f.getString(android.media.MediaFormat.KEY_MIME) ?: "?"
+            val w = if (f.containsKey(android.media.MediaFormat.KEY_WIDTH)) f.getInteger(android.media.MediaFormat.KEY_WIDTH) else 0
+            val h = if (f.containsKey(android.media.MediaFormat.KEY_HEIGHT)) f.getInteger(android.media.MediaFormat.KEY_HEIGHT) else 0
+            val declaredDurUs = if (f.containsKey(android.media.MediaFormat.KEY_DURATION)) f.getLong(android.media.MediaFormat.KEY_DURATION) else -1L
+            out[VIDEO_CONTENT] = "Codec $codec, ${w}x$h, $nVideo jalur video, $nAudio jalur audio" +
+                if (nVideo > 1) " (lebih dari 1 jalur video -- tidak lazim, bisa indikasi sisipan)" else ""
+
+            ex.selectTrack(videoTrack)
+            val times = mutableListOf<Long>()
+            var n = 0
+            while (n < 400) {
+                val t = ex.sampleTime
+                if (t < 0) break
+                times.add(t)
+                if (!ex.advance()) break
+                n++
+            }
+            ex.release()
+            if (times.size >= 3) {
+                val diffs = times.zipWithNext { a, b -> b - a }.filter { it > 0 }
+                if (diffs.isNotEmpty()) {
+                    val mean = diffs.average()
+                    val sd = kotlin.math.sqrt(diffs.sumOf { (it - mean) * (it - mean) } / diffs.size)
+                    val cv = if (mean > 0) sd / mean else 0.0
+                    val notes = mutableListOf(
+                        if (cv > 0.25) "interval antar-frame tidak stabil (indikasi variable frame rate/re-encode)"
+                        else "interval antar-frame stabil"
+                    )
+                    val last = times.max()
+                    if (declaredDurUs > 0 && kotlin.math.abs(declaredDurUs - last) > declaredDurUs * 0.15)
+                        notes += "durasi di metadata tidak cocok dengan durasi sampel yang terbaca"
+                    out[TEMPORAL] = notes.joinToString("; ") + if (n >= 400) " (dari ${times.size} sampel pertama)" else ""
+                }
+            }
+        }
         return out
     }
 
