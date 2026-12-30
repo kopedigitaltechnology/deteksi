@@ -21,9 +21,11 @@ object Engines {
     const val HASH = "Hash-Based Media Verification"
     const val PHASH = "Perceptual Hashing / Digital Fingerprinting"
     const val ELA = "Compression Artifact Analysis"
+    const val PHASH_DCT = "pHash (DCT, gaya JImageHash)"
+    const val MOTION = "Motion Photo / Live Photo"
 
     /** Mesin yang selalu dihitung dari isi file (bukan metadata) -- tidak pernah "hilang" meski metadata dihapus. */
-    val ALWAYS_ON = setOf(HASH, PHASH, ELA)
+    val ALWAYS_ON = setOf(HASH, PHASH, ELA, MOTION, PHASH_DCT)
     const val CAT_SYNTHID = "SynthID"
     const val CAT_PROVENANCE = "Provenance Detection"
     const val CAT_IMAGE = "Image Recognition"
@@ -137,12 +139,60 @@ object Engines {
             val mr = android.media.MediaMetadataRetriever()
             try { mr.setDataSource(ctx, u); mr.getFrameAtTime(0) } finally { mr.release() }
         }.getOrNull()
-        bmp?.let { out[PHASH] = dHash(it) + if (!image) " (frame pertama)" else "" }
+        bmp?.let {
+            val suffix = if (!image) " (frame pertama)" else ""
+            out[PHASH] = dHash(it) + suffix
+            out[PHASH_DCT] = pHashDct(it) + suffix
+        }
+        // Motion Photo (Google) / Live Photo: format publik terdokumentasi -- bukan hasil AI,
+        // cuma penanda "ini foto diam ATAU ada video pendek yang ikut tersimpan di baliknya".
+        if (image) runCatching {
+            val xmp = ctx.contentResolver.openInputStream(u)!!.use {
+                androidx.exifinterface.media.ExifInterface(it).getAttribute(androidx.exifinterface.media.ExifInterface.TAG_XMP)
+            }.orEmpty()
+            val isMotion = Regex("MotionPhoto(?:>|=\"1\")|GCamera:MicroVideo=\"1\"").containsMatchIn(xmp)
+            if (isMotion) out[MOTION] = "Ya, ada video pendek tertanam di balik foto ini"
+        }
         // Error Level Analysis sederhana: tekan ulang sebagai JPEG kualitas tetap lalu bandingkan
         // selisihnya. Selisih tinggi di SEBAGIAN area (bukan rata) kerap menandakan bagian itu
         // ditempel/diedit belakangan -- teknik forensik klasik, bukan AI, dan bukan bukti pasti.
         if (image) bmp?.let { out[ELA] = errorLevel(it) }
         return out
+    }
+
+    /**
+     * pHash gaya JImageHash (algoritma Dr. Neal Krawetz, dasar dari kelas PerceptiveHash di
+     * library tersebut): grayscale -> perkecil ke 32x32 -> DCT 2D -> ambil blok 8x8
+     * frekuensi-rendah -> tiap bit = apakah nilainya di atas median blok itu.
+     *
+     * CATATAN JUJUR: library JImageHash aslinya TIDAK bisa dipasang langsung di Android --
+     * API intinya (hash(BufferedImage), ImageIO.read(File)) memakai java.awt.image dan
+     * javax.imageio milik Java desktop, yang tidak ada di runtime Android (akan gagal
+     * compile/crash, bukan sekadar lambat). Jadi ini bukan memanggil library mereka, tapi
+     * menulis ulang algoritmanya sendiri (dipublikasikan, MIT-licensed) langsung di atas
+     * android.graphics.Bitmap, supaya hasilnya sungguh jalan di HP -- bukan sekadar nama.
+     * Lebih tahan terhadap kompresi/resize dibanding dHash biasa (lihat field terpisah di atas).
+     */
+    private fun pHashDct(src: android.graphics.Bitmap): String {
+        val n = 32
+        val g = android.graphics.Bitmap.createScaledBitmap(src, n, n, true)
+        val mat = Array(n) { y -> DoubleArray(n) { x -> android.graphics.Color.luminance(g.getPixel(x, y)).toDouble() } }
+        fun dct1D(vec: DoubleArray): DoubleArray {
+            val out = DoubleArray(n)
+            for (k in 0 until n) {
+                var sum = 0.0
+                for (i in 0 until n) sum += vec[i] * kotlin.math.cos(Math.PI / n * (i + 0.5) * k)
+                out[k] = sum * if (k == 0) kotlin.math.sqrt(1.0 / n) else kotlin.math.sqrt(2.0 / n)
+            }
+            return out
+        }
+        val rows = Array(n) { y -> dct1D(mat[y]) }
+        val freq = Array(n) { ky -> dct1D(DoubleArray(n) { x -> rows[x][ky] }) }
+        // freq[kx][ky]; ambil blok 8x8 frekuensi rendah (lompati DC [0][0] saat hitung median saja)
+        val block = DoubleArray(64) { i -> freq[i / 8][i % 8] }
+        val median = block.filterIndexed { i, _ -> i != 0 }.sorted().let { it[it.size / 2] }
+        val bits = block.joinToString("") { if (it > median) "1" else "0" }
+        return (0 until 16).joinToString("") { i -> bits.substring(i * 4, i * 4 + 4).toInt(2).toString(16) }
     }
 
     private fun dHash(src: android.graphics.Bitmap): String {
@@ -204,7 +254,11 @@ object Engines {
         if (CAT_SYNTHID in before) out[CAT_SYNTHID] =
             if (CAT_SYNTHID in after) "Dipertahankan" else "Watermark tidak disentuh (tulisan di metadata video ikut terhapus)"
         if (out.isNotEmpty()) out["Catatan"] = "Yang dihapus hanya metadata. Watermark SynthID, kalau ada, tetap dipertahankan."
+        // Baris di bawah SENGAJA paling akhir: nilainya menimpa apa pun di atas, supaya field
+        // "selalu-aktif" (hash, phash, ELA) menampilkan hasil pindai ULANG yang sebenarnya,
+        // bukan ikut dianggap "masih ada".
         ALWAYS_ON.forEach { k -> after[k]?.let { out[k] = it } }
+        if (MOTION in before) out[MOTION] = if (MOTION in after) "Video pendek di baliknya tetap ada (bukan jejak AI, tidak ikut dihapus)" else "Hilang"
         return out
     }
 }
