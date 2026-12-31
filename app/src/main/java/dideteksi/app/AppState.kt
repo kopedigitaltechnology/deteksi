@@ -25,6 +25,19 @@ class AppState(private val activity: MainActivity) {
     var origin by mutableStateOf<Map<String, String>>(emptyMap()); private set
     fun finishOnboarding() { activity.getSharedPreferences("onboard", 0).edit().putBoolean("need", false).apply(); onboarding = false }
 
+    // Peringatan batas pakai, ditampilkan sekali sebelum tombol "Hapus Deteksi AI" sungguh jalan,
+    // kecuali pengguna sudah mencentang "jangan tampilkan lagi" di kali sebelumnya.
+    var showAbuseWarning by mutableStateOf(false)
+    fun tapRemoveAiDetection() {
+        if (activity.getSharedPreferences("onboard", 0).getBoolean("hideAbuseWarning", false)) removeAiDetection()
+        else showAbuseWarning = true
+    }
+    fun confirmAbuseWarning(dontShowAgain: Boolean) {
+        showAbuseWarning = false
+        if (dontShowAgain) activity.getSharedPreferences("onboard", 0).edit().putBoolean("hideAbuseWarning", true).apply()
+        removeAiDetection()
+    }
+
     var lang by mutableStateOf(Lang.ID)
     var dark by mutableStateOf(true)
 

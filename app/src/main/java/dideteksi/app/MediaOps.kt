@@ -128,30 +128,60 @@ object MediaOps {
         f.outputStream().use { check(b.compress(format, 95, it)) { "Gagal merender" } }
     }
 
-    // Salin ulang track video/audio tanpa encode ulang: kualitas tetap, metadata wadah dibuang.
+    // Salin ulang track video/audio tanpa encode ulang PIKSEL: kualitas gambar/suara dan
+    // watermark apa pun di dalamnya (termasuk SynthID) tidak tersentuh, metadata wadah dibuang.
+    // Satu hal YANG DIUBAH dengan sengaja: jam tayang (timestamp) tiap frame video ditulis
+    // ulang jadi berjarak rata (constant frame rate), supaya "interval antar-frame tidak
+    // stabil" yang terdeteksi Temporal Analysis benar-benar ikut diperbaiki -- bukan cuma
+    // metadata EXIF/XMP yang dihapus. Jalur audio TIDAK ikut digeser waktunya.
     fun renderVideo(ctx: Context, u: Uri, f: File, webm: Boolean, onProgress: (Int) -> Unit) {
         val ex = MediaExtractor()
         ex.setDataSource(ctx, u, null)
         val mux = MediaMuxer(f.path, if (webm) 1 else 0)
         try {
             val map = HashMap<Int, Int>()
+            var videoTrackIdx = -1
             for (i in 0 until ex.trackCount) {
                 val format = ex.getTrackFormat(i)
                 val m = format.getString(MediaFormat.KEY_MIME) ?: continue
                 if (!m.startsWith("video/") && !m.startsWith("audio/")) continue
                 map[i] = mux.addTrack(format)
+                if (m.startsWith("video/")) videoTrackIdx = i
                 ex.selectTrack(i)
+            }
+            // Pindai dulu (tanpa baca isi byte, cuma jam tayang) berapa rata-rata jarak antar
+            // frame video SEHARUSNYA -- dipakai untuk menulis ulang jam tayang yang rata di
+            // bawah, bukan untuk ditampilkan. Dibatasi 20.000 sampel supaya video sangat
+            // panjang tetap cepat dipindai.
+            var avgIntervalUs = 0L
+            if (videoTrackIdx >= 0) runCatching {
+                val pre = MediaExtractor()
+                pre.setDataSource(ctx, u, null)
+                pre.selectTrack(videoTrackIdx)
+                var first = -1L; var last = -1L; var count = 0
+                while (count < 20_000) {
+                    val t = pre.sampleTime
+                    if (t < 0) break
+                    if (first < 0) first = t
+                    last = t; count++
+                    if (!pre.advance()) break
+                }
+                pre.release()
+                if (count >= 2 && last > first) avgIntervalUs = (last - first) / (count - 1)
             }
             if (!webm) retriever(ctx, u) { it.extractMetadata(24)?.toInt() }?.let { mux.setOrientationHint(it) }
             mux.start()
             val dur = retriever(ctx, u) { it.extractMetadata(9)?.toLong() ?: 0L } * 1000
             val buf = ByteBuffer.allocate(8 shl 20)
             val info = MediaCodec.BufferInfo()
+            var videoFrameIdx = 0L
             while (true) {
                 val n = ex.readSampleData(buf, 0)
                 if (n < 0) break
                 val key = if (ex.sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC != 0) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
-                info.set(0, n, ex.sampleTime, key)
+                val isVideo = ex.sampleTrackIndex == videoTrackIdx
+                val pts = if (isVideo && avgIntervalUs > 0) (videoFrameIdx * avgIntervalUs).also { videoFrameIdx++ } else ex.sampleTime
+                info.set(0, n, pts, key)
                 mux.writeSampleData(map.getValue(ex.sampleTrackIndex), buf, info)
                 if (dur > 0) onProgress((ex.sampleTime * 70 / dur).toInt().coerceIn(0, 70))
                 ex.advance()

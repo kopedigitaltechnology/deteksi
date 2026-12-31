@@ -80,9 +80,11 @@ private fun Tx(t: String, size: Int = 14, bold: Boolean = false, color: Color = 
         fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal)
 
 @Composable
-fun NeonButton(text: String, onClick: () -> Unit) =
-    Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(30.dp)).background(Hot).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center) { Tx(text, 15, true) }
+fun NeonButton(text: String, enabled: Boolean = true, onClick: () -> Unit) =
+    Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(30.dp))
+        .background(if (enabled) Hot else Brush.horizontalGradient(listOf(Color(0xFF4A3A6B), Color(0xFF2E3A6B))))
+        .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center) { Tx(text, 15, true, if (enabled) Color.White else Color.White.copy(alpha = .5f)) }
 
 @Composable
 private fun Headline(small: String, big: String) {
@@ -205,7 +207,7 @@ fun GuideDialog(onClose: () -> Unit) = Panel(onClose) {
     listOf("Ketuk Pilih File, lalu pilih foto atau video", "Tunggu pemindaian otomatis", "Tekan Hapus Deteksi AI (memakai Diamond)", "Ekspor hasilnya")
         .forEachIndexed { i, t -> Line(i, t) }
     Spacer(Modifier.height(10.dp))
-    NeonButton("Mengerti", onClose)
+    NeonButton("Mengerti", onClick = onClose)
 }
 
 /** Pemutar video bawaan Android (VideoView), tanpa WebView. */
@@ -233,5 +235,57 @@ fun VideoPlayer(u: Uri) = key(u) {
             LineIcon(Ic.Play, color = Color.White, size = 24.dp)
         }
         LinearProgressIndicator(progress = { pos }, modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(), color = Aqua)
+    }
+}
+
+@Composable
+fun AbuseWarningDialog(onConfirm: (dontShowAgain: Boolean) -> Unit) {
+    var remaining by remember { mutableStateOf(5) }
+    var checked by remember { mutableStateOf(false) }
+    val unlocked = remaining <= 0
+    LaunchedEffect(Unit) { while (remaining > 0) { delay(1000); remaining-- } }
+    val red = Color(0xFFFF5252)
+    Dialog(
+        onDismissRequest = {},
+        properties = androidx.compose.ui.window.DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)
+    ) {
+        Reveal(0) {
+            Column(
+                Modifier.clip(RoundedCornerShape(30.dp)).background(Night).border(1.5.dp, red, RoundedCornerShape(30.dp))
+                    .verticalScroll(rememberScrollState()).padding(22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                LineIcon(Ic.Warning, color = red, size = 42.dp)
+                Spacer(Modifier.height(10.dp))
+                Tx("PERINGATAN", 19, true, red)
+                Spacer(Modifier.height(12.dp))
+                Tx(
+                    "APLIKASI INI HANYA UNTUK HAPUS METADATA DAN JEJAK SAJA. " +
+                        "SYNTHID WATERMARK PIKSEL AKAN TETAP PERMANEN DAN TIDAK AKAN IKUT TERHAPUS.\n\n" +
+                        "KEMUNGKINAN DI MEDIA SOSIAL LAIN MASIH BISA MENDETEKSINYA. BIJAKLAH DALAM MENGGUNAKAN TEKNOLOGI.\n\n" +
+                        "APLIKASI INI HANYA MENDUKUNG ANIMASI LEWAT AI, PERBAIKAN FOTO AI, DAN BUAT GAMBAR AI.\n\n" +
+                        "DILARANG KERAS MENYALAHGUNAKAN APLIKASI INI.",
+                    12, true
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                        .clickable(enabled = unlocked) { checked = !checked }.padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = checked, onCheckedChange = { if (unlocked) checked = it }, enabled = unlocked,
+                        colors = CheckboxDefaults.colors(checkedColor = red, uncheckedColor = Color.White.copy(alpha = .5f))
+                    )
+                    Text(
+                        "Saya mengerti, jangan tampilkan lagi" + if (!unlocked) " ($remaining)" else "",
+                        color = if (unlocked) Color.White else Color.White.copy(alpha = .45f), fontSize = 12.sp,
+                        modifier = Modifier.padding(start = 4.dp)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                NeonButton(if (unlocked) "Mengerti" else "Mengerti ($remaining)", enabled = unlocked) { onConfirm(checked) }
+            }
+        }
     }
 }

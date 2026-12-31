@@ -69,6 +69,7 @@ fun AppRoot(state: AppState) {
         if (showReward) RewardSheet(state, onDismiss = { showReward = false })
         if (showPrivacy) PrivacySheet(state, onDismiss = { showPrivacy = false })
         if (state.onboarding) Onboarding { state.finishOnboarding() }
+        if (state.showAbuseWarning) AbuseWarningDialog(onConfirm = { state.confirmAbuseWarning(it) })
     }
 }
 
@@ -142,7 +143,7 @@ fun MetricRow(label: String, value: String, last: Boolean = false) {
 @Composable
 fun ActionButtons(state: AppState) {
     when (state.scanState) {
-        ScanState.ANALYZED -> PrimaryButton("${Str.btnProcess.of(state.lang)} · ${state.cost}◆") { state.removeAiDetection() }
+        ScanState.ANALYZED -> PrimaryButton("${Str.btnProcess.of(state.lang)} · ${state.cost}◆") { state.tapRemoveAiDetection() }
         ScanState.RENDERED -> PrimaryButton(Str.btnExport.of(state.lang)) { state.requestExport() }
         ScanState.FAILED -> PrimaryButton(Str.btnProcess.of(state.lang)) { state.analyze() }
         else -> {}
